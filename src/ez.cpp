@@ -91,7 +91,7 @@ int ez_rs28_facch (int payload[156], int parity[114])
   }
 
   //Erasures for FACCH
-  Erasures = {0,1,2,3,4,5,6,7,8,54,55,56,57,58,59,60,61,62};
+  Erasures = {54,55,56,57,58,59,60,61,62};
 
   //convert bits to hexbits, 156 for payload, 114 parity
   j = 9; //starting position according to OP25
@@ -142,7 +142,7 @@ int ez_rs28_sacch (int payload[180], int parity[132])
   }
 
   //Erasures for SACCH
-  Erasures = {0,1,2,3,4,57,58,59,60,61,62};
+  Erasures = {57,58,59,60,61,62};
 
   //convert bits to hexbits, 156 for payload, 114 parity
   j = 5; //starting position according to OP25
