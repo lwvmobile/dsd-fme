@@ -1684,7 +1684,8 @@ void tyt16_ambe2_codeword_keystream(dsd_state * state, char ambe_fr[4][24], int 
 void tyt_ep_aes_keystream_creation(dsd_state * state, char * input);
 void tyt_ap_pc4_keystream_creation(dsd_state * state, char * input);
 void retevis_rc2_keystream_creation(dsd_state *state, char *input);
-void ken_dmr_scrambler_keystream_creation(dsd_state * state, char * input);
+void ken_dmr_scrambler_keystream_forced(dsd_state * state, char * input);
+void ken_dmr_scrambler_keystream_creation(dsd_state * state, unsigned long long int key);
 void anytone_bp_keystream_creation(dsd_state * state, char * input);
 void baofeng_ap_pc5_keystream_creation(dsd_state *state, char *input);
 void csi72_ambe2_codeword_keystream(dsd_state * state, char ambe_fr[4][24]);

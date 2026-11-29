@@ -781,6 +781,7 @@ processMbeFrame (dsd_opts * opts, dsd_state * state, char imbe_fr[8][23], char a
             (state->currentslot == 0 && state->payload_algid == 0x84 && state->aes_key_loaded[0] == 1 ) || //P25 AES256
             (state->currentslot == 0 && state->payload_algid >= 0x31 && \
                                         state->payload_algid <= 0x3A && state->aes_key_loaded[0] == 1 ) || //KIRI Any
+            (state->currentslot == 0 && state->payload_algid == 0x20 && state->R != 0 )                 || //Kenwood Scrambler
             (state->currentslot == 0 && state->payload_algid == 0x02 && state->R != 0 )                  ) //HYT ENHANCED
       {
 
@@ -815,6 +816,11 @@ processMbeFrame (dsd_opts * opts, dsd_state * state, char imbe_fr[8][23], char a
             n = 0;
             hytera_enhanced_rc4_setup(opts, state, state->R, state->payload_mi, 135);
           }
+          if(state->payload_algid == 0x20)
+          {
+            n = 0;
+            ken_dmr_scrambler_keystream_creation(state, state->R);
+          }
           if (state->payload_algid >= 0x31 && state->payload_algid <= 0x3A)
           {
             n = 0;
@@ -843,8 +849,8 @@ processMbeFrame (dsd_opts * opts, dsd_state * state, char imbe_fr[8][23], char a
             ambe_d[i] ^= state->ks_bitstreamL[state->bit_counterL++];
         }
 
-        //skip the next 7 bits of the array (if not Hytera Enhanced)
-        if(state->payload_algid != 0x02)
+        //skip the next 7 bits of the array (if not Hytera Enhanced or Kenwood Scrambler)
+        if(state->payload_algid != 0x02 && state->payload_algid != 0x20)
           state->bit_counterL += 7;
 
         //increment vc counter by one
@@ -1281,6 +1287,7 @@ processMbeFrame (dsd_opts * opts, dsd_state * state, char imbe_fr[8][23], char a
             (state->currentslot == 1 && state->payload_algidR == 0x84 && state->aes_key_loaded[1] == 1 ) || //P25 AES256
             (state->currentslot == 1 && state->payload_algidR >= 0x31 && \
                                         state->payload_algidR <= 0x3A && state->aes_key_loaded[1] == 1 ) || //KIRI Any
+            (state->currentslot == 1 && state->payload_algidR == 0x20 && state->RR != 0 )                || //Kenwood Scrambler
             (state->currentslot == 1 && state->payload_algidR == 0x02 && state->RR != 0 )                 ) //HYT ENHANCED
       {
 
@@ -1315,6 +1322,11 @@ processMbeFrame (dsd_opts * opts, dsd_state * state, char imbe_fr[8][23], char a
             n = 0;
             hytera_enhanced_rc4_setup(opts, state, state->RR, state->payload_miR, 135);
           }
+          if(state->payload_algidR == 0x20)
+          {
+            n = 0;
+            ken_dmr_scrambler_keystream_creation(state, state->RR);
+          }
           if (state->payload_algidR >= 0x31 && state->payload_algidR <= 0x3A)
           {
             n = 0;
@@ -1343,8 +1355,8 @@ processMbeFrame (dsd_opts * opts, dsd_state * state, char imbe_fr[8][23], char a
             ambe_d[i] ^= state->ks_bitstreamR[state->bit_counterR++];
         }
 
-        //skip the next 7 bits of the array (if not Hytera Enhanced)
-        if(state->payload_algidR != 0x02)
+        //skip the next 7 bits of the array (if not Hytera Enhanced or Kenwood Scrambler)
+        if(state->payload_algidR != 0x02 && state->payload_algidR != 0x20)
           state->bit_counterR += 7;
 
         //increment vc counter by one

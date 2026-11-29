@@ -1,7 +1,7 @@
 #include "dsd.h"
 #include "dmr_const.h"
 
-void ken_dmr_scrambler_keystream_creation(dsd_state * state, char * input)
+void ken_dmr_scrambler_keystream_forced(dsd_state * state, char * input)
 {
   /*
   SLOT 1 Protected LC  FLCO=0x00 FID=0x20 <--this link appears to indicate scrambler usage from Kenwood on DMR
@@ -28,6 +28,25 @@ void ken_dmr_scrambler_keystream_creation(dsd_state * state, char * input)
   }
 
   state->ken_sc = 1;
+
+}
+
+void ken_dmr_scrambler_keystream_creation(dsd_state * state, unsigned long long int key)
+{
+
+  unsigned long long int lfsr = key, bit = 0;
+  uint8_t ks_bits[882];
+  memset(ks_bits, 0, sizeof(ks_bits));
+  for (int i = 0; i < 882; i++)
+  {
+    ks_bits[i] = lfsr & 0x1;
+    bit = ( (lfsr >> 1) ^ (lfsr >> 0) ) & 1;
+    lfsr =  ( (lfsr >> 1 ) | (bit << 14) );
+  }
+
+  if (state->currentslot == 0)
+    pack_bit_array_into_byte_array_asym(ks_bits, state->ks_octetL, 882);
+  else pack_bit_array_into_byte_array_asym(ks_bits, state->ks_octetR, 882);
 
 }
 

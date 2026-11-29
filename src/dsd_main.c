@@ -2072,7 +2072,7 @@
 
          //get user Kenwood DMR Scrambler Key and Force Its application
          case '9':
-           ken_dmr_scrambler_keystream_creation(&state, optarg);
+           ken_dmr_scrambler_keystream_forced(&state, optarg);
            break;
 
          //get user Anytone BP Key and Force Its application
@@ -2310,6 +2310,7 @@
          case 'R':
            sscanf (optarg, "%lld", &state.R);
            if (state.R > 0x7FFF) state.R = 0x7FFF;
+           state.RR = state.R;
            //disable keyloader in case user tries to use this and it at the same time
            state.keyloader = 0;
            fprintf (stderr, "NXDN Scrambler Key set to: %05lld; \n", state.R);

@@ -299,6 +299,9 @@ void dmr_alg_refresh (dsd_opts * opts, dsd_state * state)
       state->DMRvcL = 0;
     }
 
+    if (state->payload_algid == 0x20)
+      state->DMRvcL = 0;
+
     if (state->payload_algid == 0x21)
     {
       LFSR (state);
@@ -362,6 +365,9 @@ void dmr_alg_refresh (dsd_opts * opts, dsd_state * state)
     {
       state->DMRvcR = 0;
     }
+
+    if (state->payload_algidR == 0x20)
+      state->DMRvcR = 0;
 
     if (state->payload_algidR == 0x21)
     {
