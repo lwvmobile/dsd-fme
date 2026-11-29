@@ -1492,7 +1492,22 @@ void process_MAC_VPDU(dsd_opts * opts, dsd_state * state, int type, unsigned lon
 			int channelt = (MAC[3+len_a] << 8) | MAC[4+len_a];
 			int channelr = (MAC[5+len_a] << 8) | MAC[6+len_a];
 			int target   = (MAC[7+len_a] << 16) | (MAC[8+len_a] << 8) | MAC[9+len_a];
-			fprintf (stderr, "\n  DSO: %02X; CHAN-T: %04X; CHAN-R: %04X; Target: %d;", dso, channelt, channelr, target);
+
+      fprintf (stderr, "\n");
+      if (dso & 0x80)
+        fprintf (stderr, " Emergency;");
+      if (dso & 0x40)
+        fprintf (stderr, " Encrypted;");
+      else fprintf (stderr, " Unencrypted;");
+      if (dso & 0x20)
+        fprintf (stderr, " Duplex;");
+      if (dso & 0x10)
+        fprintf (stderr, " Packet;");
+      else fprintf (stderr, " Circuit;");
+      fprintf (stderr, " NSAPI: %X;", dso & 0xF);
+      fprintf (stderr, " Data Call;");
+
+			fprintf (stderr, "\n DSO: %02X; CHAN-T: %04X; CHAN-R: %04X; Target: %d;", dso, channelt, channelr, target);
 
 			for (int i = 0; i < state->group_tally; i++)
 			{
@@ -1512,6 +1527,9 @@ void process_MAC_VPDU(dsd_opts * opts, dsd_state * state, int type, unsigned lon
 
 			//Skip tuning data calls if data calls is disabled
 			if (opts->trunk_tune_data_calls == 0) goto SKIPCALL;
+
+      //Skip tuning encrypted calls if enc calls are disabled
+			if ( (dso & 0x40) && opts->trunk_tune_enc_calls == 0) goto SKIPCALL;
 
 			//TG hold on UU_V -- will want to disable UU_V grants while TG Hold enabled
 			if (state->tg_hold != 0 && state->tg_hold != target) sprintf (mode, "%s", "B");
@@ -1606,6 +1624,21 @@ void process_MAC_VPDU(dsd_opts * opts, dsd_state * state, int type, unsigned lon
 				dac = (MAC[5+len_a] << 8) | MAC[6+len_a];
 				target = (MAC[7+len_a] << 16) | (MAC[8+len_a] << 8) | MAC[9+len_a];
 			}
+
+      fprintf (stderr, "\n");
+      if (dso & 0x80)
+        fprintf (stderr, " Emergency;");
+      if (dso & 0x40)
+        fprintf (stderr, " Encrypted;");
+      else fprintf (stderr, " Unencrypted;");
+      if (dso & 0x20)
+        fprintf (stderr, " Duplex;");
+      if (dso & 0x10)
+        fprintf (stderr, " Packet;");
+      else fprintf (stderr, " Circuit;");
+      fprintf (stderr, " NSAPI: %X;", dso & 0xF);
+      fprintf (stderr, " Page Request;");
+
 			fprintf (stderr, "\n  DSO: %02X; DAC: %02X; Target: %d;", dso, dac, target);
 		}
 
@@ -1619,6 +1652,21 @@ void process_MAC_VPDU(dsd_opts * opts, dsd_state * state, int type, unsigned lon
 			int channelt = (MAC[4+len_a] << 8) | MAC[5+len_a];
 			int channelr = (MAC[6+len_a] << 8) | MAC[7+len_a];
 			int dac = (MAC[8+len_a] << 8) | MAC[9+len_a];
+
+      fprintf (stderr, "\n");
+      if (dso & 0x80)
+        fprintf (stderr, " Emergency;");
+      if (dso & 0x40)
+        fprintf (stderr, " Encrypted;");
+      else fprintf (stderr, " Unencrypted;");
+      if (dso & 0x20)
+        fprintf (stderr, " Duplex;");
+      if (dso & 0x10)
+        fprintf (stderr, " Packet;");
+      else fprintf (stderr, " Circuit;");
+      fprintf (stderr, " NSAPI: %X;", dso & 0xF);
+      fprintf (stderr, " Channel Announcement;");
+
 			fprintf (stderr, "\n  AA: %d; RA: %d; DSO: %02X; DAC: %02X; CHAN-T: %04X; CHAN-R: %04X;", aa, ra, dso, dac, channelt, channelr);
 			long int freq = 0; UNUSED(freq);
 			if (channelt != 0)
