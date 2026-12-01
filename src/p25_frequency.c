@@ -126,10 +126,11 @@ void cc_scc_freq_stash(dsd_state * state, long int freq)
 
   if (freq == 0)
     return;
-  else if (state->lcn_freq_count == 50)
+
+  if (state->lcn_freq_count >= LCN_MAX)
     return;
 
-  for (int i = 0; i < 50; i++)
+  for (int i = 0; i < LCN_MAX; i++)
   {
     if (state->trunk_lcn_freq[i] == freq)
       return;

@@ -881,7 +881,8 @@ typedef struct
   #define EDACS_IS_FLEET_CALL   0x200
 
   //trunking group and lcn freq list
-  long int trunk_lcn_freq[50];
+  #define LCN_MAX 200
+  long int trunk_lcn_freq[LCN_MAX];
   long int trunk_chan_map[0xFFFF]; //NXDN - 10 bit; P25 - 16 bit; DMR up to 12 bit (standard TIII)
   groupinfo * group_array;
   unsigned int group_tally; //tally number of groups imported from CSV file for referencing later
