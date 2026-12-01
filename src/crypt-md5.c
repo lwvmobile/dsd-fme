@@ -456,3 +456,59 @@ void ras_effective_key_creation(dsd_state * state, char * input)
   fprintf (stderr, "\n");
 
 }
+
+void capmax_ras_check(dsd_state * state, uint8_t * input)
+{
+
+  if (state->ras_effective_key != 0)
+    return;
+
+  //look and figure out if this is a CSBK Aloha with FID 0x10
+  //which would indicate that this is a Capacity Max System
+  uint8_t  lb = input[0];
+  uint8_t  pf = input[1];
+  uint8_t  op = convert_bits_into_output(input+2, 6);
+  uint8_t fid = convert_bits_into_output(input+8, 8);
+
+  //Not CSBK (MBC)
+  if (lb == 0)
+    return;
+
+  //Not Protect Flag
+  if (pf == 1)
+    return;
+
+  //Not CSBK C_ALOHA_SYS_PARMS
+  if (op != 25)
+    return;
+
+  //Not Motorola FID
+  if (fid != 0x10)
+    return;
+
+  //Check the "Default" Key Value
+  state->ras_effective_key = (~0x920DBE43B51D13 & 0xFFFFFFFFFFFFFF);
+  ras_permute_order(state->ras_effective_key, state->ras_permutation_order);
+
+  //Extract RAS MAC Attachment
+  uint16_t ras_mac_ext = convert_bits_into_output(input+80, 16);
+  ras_mac_ext ^= 0xA5A5;
+
+  //Pack and Calculate RAS MAC vs "Default" Key Value
+  uint8_t input_bytes[12];
+  memset(input_bytes, 0, sizeof(input_bytes));
+  pack_bit_array_into_byte_array(input, input_bytes, 10);
+  uint16_t ras_mac_clc = ras_mac_calculator(state, input_bytes, 10, 0);
+
+  //success, return
+  if (ras_mac_clc == ras_mac_ext)
+  {
+    fprintf (stderr, " RAS Key Set; ");
+    return;
+  }
+
+  //failure, reset
+  state->ras_effective_key = 0;
+  memset(state->ras_permutation_order, 0, sizeof(state->ras_permutation_order));
+
+}

@@ -920,11 +920,11 @@ ncursesPrinter (dsd_opts * opts, dsd_state * state)
       }
       else if (state->p25_cc_freq != 0)
       {
-        printw ("Freq: %.06lf MHz", (double)state->p25_cc_freq/1000000);
+        printw ("Freq: %.06lf MHz ", (double)state->p25_cc_freq/1000000);
       }
 
       if (state->dmr_is_ras == 1)
-        printw ("{RAS}");
+        printw ("{RAS} ");
 
     }
     else if (lls == 32 || lls == 33 || lls == 34)

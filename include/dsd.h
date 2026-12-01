@@ -1711,6 +1711,7 @@ void hytera_enhanced_alg_refresh(dsd_state * state);
 uint32_t ras_mac_calculator(dsd_state * state, uint8_t * input, int input_len, int type);
 void ras_effective_key_creation(dsd_state * state, char * input);
 void ras_permute_order(uint32_t seed, int * order);
+void capmax_ras_check(dsd_state * state, uint8_t * input);
 
 //Hytera OTA Encryption
 void hytera_ota_keystream_setup(dsd_state * state, char * input);

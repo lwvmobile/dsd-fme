@@ -304,6 +304,10 @@ void dmr_data_burst_handler(dsd_opts * opts, dsd_state * state, uint8_t info[196
       unpack_byte_array_into_bit_array(bytes, BPTCDmrDataBit, 12);
     }
 
+    //Check for "Default" CapMax RAS Key, if enabled
+    if (state->ras_effective_key == 0 && is_ras == 1 && IrrecoverableErrors == 0 && databurst == 0x03)
+      capmax_ras_check(state, BPTCDmrDataBit);
+
     /* Convert the 96 bits BPTC data into 12 bytes */
     pack_bit_array_into_byte_array(BPTCDmrDataBit, BPTCDmrDataByte, 12);
 
