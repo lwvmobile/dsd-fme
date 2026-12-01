@@ -889,9 +889,418 @@ void kirisun_middle_keystream_creation(dsd_state *state)
   UNUSED(state);
 }
 
+//TODO: Seperate all ciphers into a new .c file
+//start kirisun high (0x34) cipher functions
+typedef struct high_state {
+    uint32_t evolving_words[32];
+    uint32_t mixing_pair[2];
+    uint32_t round_material[4];
+    uint32_t recurrence_multiplier;
+    uint32_t feedback_register_a;
+    uint32_t feedback_register_b;
+    uint32_t feedback_register_c;
+    uint32_t generator_lane_a;
+    uint32_t generator_lane_b;
+    uint32_t generator_lane_c;
+    uint32_t generator_lane_d;
+    uint16_t mixing_cursor;
+    uint16_t active_word_count;
+    uint16_t additive_state;
+    uint8_t exceptional_cycle;
+    uint8_t feedback_cache[8];
+    uint8_t pending_slot;
+} high_state;
+
+uint8_t initialize_high(struct high_state *context,
+                               uint16_t secret_size,
+                               uint8_t secret_material[64]);
+void high_encode_block(struct high_state *context,
+                              uint8_t *source_buffer,
+                              uint16_t source_offset,
+                              uint8_t *destination_buffer);
+void high_decode_block(struct high_state *context,
+                              uint8_t *source_buffer,
+                              uint16_t source_offset,
+                              uint8_t *destination_buffer);
+uint8_t high_encrypt_byte(struct high_state *context, uint8_t input_octet);
+uint8_t high_decrypt_byte(struct high_state *context, uint8_t input_octet);
+
+static uint32_t roll_bits_right(uint32_t rotation_input, uint8_t rotation_count) {
+    return ((rotation_input >> rotation_count) | (rotation_input << (31 - rotation_count) << 1)) & 0xffffffff;
+}
+
+static uint32_t roll_bits_left(uint32_t rotation_input, uint8_t rotation_count) {
+    return ((rotation_input << rotation_count) | (rotation_input >> (31 - rotation_count) >> 1)) & 0xffffffff;
+}
+
+static void transform_pair(struct high_state *context) {
+    uint32_t left_word = context->mixing_pair[0], right_word = context->mixing_pair[1], bit_majority = 0, loop_cursor;
+    uint32_t round_increment = 0x9E3779B9;
+    uint32_t key_alpha = context->round_material[0], key_beta = context->round_material[1], key_gamma = context->round_material[2], key_delta = context->round_material[3];
+    for (loop_cursor = 0; loop_cursor < 6; loop_cursor++) {
+        bit_majority += round_increment;
+        left_word += ((right_word << 10) + key_alpha) ^ (right_word + bit_majority) ^ ((right_word >> 11) + key_beta);
+        right_word += ((left_word << 10) + key_gamma) ^ (left_word + bit_majority) ^ ((left_word >> 11) + key_delta);
+    }
+    context->mixing_pair[0] = left_word;
+    context->mixing_pair[1] = right_word;
+}
+
+static uint8_t produce_feedback_octet(struct high_state *context) {
+    uint8_t octet_value = 0, feedback_bit, loop_cursor, bit_majority;
+    bit_majority = (context->feedback_register_a % 2) + (context->feedback_register_b % 2) + (context->feedback_register_c % 2);
+    if (bit_majority >= 2) bit_majority = 1; else bit_majority = 0;
+    if ((context->feedback_register_a % 2) == bit_majority) {
+        for (loop_cursor = 0; loop_cursor < 8; loop_cursor++) {
+            uint32_t high_bit_mask = context->feedback_register_a & 0x80000000;
+            context->feedback_register_a <<= 1;
+            if (high_bit_mask == 0x80000000) {
+                context->feedback_register_a ^= 0xd459c4f1u;
+                feedback_bit = 1;
+            } else feedback_bit = 0;
+            octet_value += (feedback_bit << loop_cursor);
+        }
+    }
+    if ((context->feedback_register_b % 2) == bit_majority) {
+        for (loop_cursor = 0; loop_cursor < 8; loop_cursor++) {
+            uint32_t high_bit_mask = context->feedback_register_b & 0x80000000;
+            context->feedback_register_b <<= 1;
+            if (high_bit_mask == 0x80000000) {
+                context->feedback_register_b ^= 0x42ff5be9u;
+                feedback_bit = 1;
+            } else feedback_bit = 0;
+            octet_value += (feedback_bit << loop_cursor);
+        }
+    }
+    if ((context->feedback_register_c % 2) == bit_majority) {
+        for (loop_cursor = 0; loop_cursor < 8; loop_cursor++) {
+            uint32_t high_bit_mask = context->feedback_register_c & 0x80000000;
+            context->feedback_register_c <<= 1;
+            if (high_bit_mask == 0x80000000) {
+                context->feedback_register_c ^= 0x1c3cff61u;
+                feedback_bit = 1;
+            } else feedback_bit = 0;
+            octet_value += (feedback_bit << loop_cursor);
+        }
+    }
+    context->feedback_cache[context->pending_slot] ^= octet_value;
+    context->pending_slot++;
+    if (context->pending_slot == 8) {
+        context->pending_slot = 0;
+        context->mixing_pair[0] = 0;
+        context->mixing_pair[1] = 0;
+        for (loop_cursor = 0; loop_cursor < 4; loop_cursor++) context->mixing_pair[0] = (context->mixing_pair[0] << 8) + context->feedback_cache[loop_cursor];
+        for (loop_cursor = 0; loop_cursor < 4; loop_cursor++) context->mixing_pair[1] = (context->mixing_pair[1] << 8) + context->feedback_cache[loop_cursor + 4];
+        transform_pair(context);
+        context->feedback_cache[0] = (context->mixing_pair[0] >> 24) & 0xff;
+        context->feedback_cache[1] = (context->mixing_pair[0] >> 16) & 0xff;
+        context->feedback_cache[2] = (context->mixing_pair[0] >> 8) & 0xff;
+        context->feedback_cache[3] = context->mixing_pair[0] & 0xff;
+        context->feedback_cache[4] = (context->mixing_pair[1] >> 24) & 0xff;
+        context->feedback_cache[5] = (context->mixing_pair[1] >> 16) & 0xff;
+        context->feedback_cache[6] = (context->mixing_pair[1] >> 8) & 0xff;
+        context->feedback_cache[7] = context->mixing_pair[1] & 0xff;
+    }
+    octet_value = context->feedback_cache[context->pending_slot];
+    return octet_value;
+}
+
+static uint8_t advance_generator(struct high_state *context, uint16_t *accumulator_ref, uint32_t *lane_a_ref, uint32_t *lane_b_ref, uint32_t *lane_c_ref, uint32_t *lane_d_ref, uint16_t *selected_word_slot) {
+    context->evolving_words[*selected_word_slot] = (context->evolving_words[*selected_word_slot] * context->recurrence_multiplier) + 1;
+    if ((context->exceptional_cycle == 1) && (*selected_word_slot == context->active_word_count - 2) && (context->active_word_count - 2 >= 0)) {
+        context->exceptional_cycle = 0;
+        context->evolving_words[*selected_word_slot] = (context->evolving_words[*selected_word_slot] * context->recurrence_multiplier) + 1;
+    }
+    *accumulator_ref = (*accumulator_ref + ((context->evolving_words[*selected_word_slot] >> 16) & 0x7fff));
+
+    uint8_t local_rotation = *accumulator_ref % 16;
+    if (local_rotation == 0) {
+    } else {
+        *accumulator_ref = (uint16_t)(((uint32_t)*accumulator_ref << local_rotation) |
+                                      ((uint32_t)*accumulator_ref >> (16 - local_rotation)));
+    }
+
+    *accumulator_ref = (uint16_t)(((uint32_t)*accumulator_ref * 0x9E35u) +
+                                  (((uint32_t)*accumulator_ref >> 5) ^
+                                   ((uint32_t)*accumulator_ref << 3)));
+    *lane_a_ref = roll_bits_right(*lane_a_ref + *accumulator_ref, (*accumulator_ref % 30) + 1);
+    *lane_b_ref = roll_bits_left(*lane_b_ref + *accumulator_ref, (*accumulator_ref % 16) + 1);
+    *lane_c_ref = roll_bits_right(*lane_c_ref ^ *accumulator_ref, (*accumulator_ref % 22) + 1);
+    *lane_d_ref = roll_bits_left(*lane_d_ref ^ *accumulator_ref, (*accumulator_ref % 26) + 1);
+    context->round_material[0] += *lane_b_ref;
+    context->round_material[3] ^= *lane_a_ref;
+    return 0;
+}
+
+uint8_t high_encrypt_byte(struct high_state *context, uint8_t octet_value) {
+    uint8_t plaintext_octet;
+    for (context->mixing_cursor = 0; context->mixing_cursor <= (context->active_word_count - 1); context->mixing_cursor++) {
+        advance_generator(context, &context->additive_state, &context->generator_lane_a, &context->generator_lane_b, &context->generator_lane_c, &context->generator_lane_d, &context->mixing_cursor);
+    }
+    plaintext_octet = octet_value;
+    octet_value ^= (context->additive_state & 255);
+    octet_value += (context->generator_lane_a & 255);
+    octet_value ^= (context->generator_lane_b & 255);
+    octet_value += (context->generator_lane_c & 255);
+    octet_value += (context->generator_lane_d & 255);
+    context->additive_state += plaintext_octet;
+    context->evolving_words[context->active_word_count - 1] += plaintext_octet;
+    if ((octet_value == 0) || (octet_value == 255)) context->exceptional_cycle = 1;
+    octet_value ^= (octet_value >> 7);
+    octet_value ^= produce_feedback_octet(context);
+    return octet_value;
+}
+
+uint8_t high_decrypt_byte(struct high_state *context, uint8_t octet_value) {
+    uint8_t plaintext_octet;
+    for (context->mixing_cursor = 0; context->mixing_cursor <= (context->active_word_count - 1); context->mixing_cursor++) {
+        advance_generator(context, &context->additive_state, &context->generator_lane_a, &context->generator_lane_b, &context->generator_lane_c, &context->generator_lane_d, &context->mixing_cursor);
+    }
+    octet_value ^= produce_feedback_octet(context);
+    octet_value ^= (octet_value >> 7);
+    if ((octet_value == 0) || (octet_value == 255)) context->exceptional_cycle = 1;
+    octet_value -= (context->generator_lane_d & 255);
+    octet_value -= (context->generator_lane_c & 255);
+    octet_value ^= (context->generator_lane_b & 255);
+    octet_value -= (context->generator_lane_a & 255);
+    octet_value ^= (context->additive_state & 255);
+    plaintext_octet = octet_value;
+    context->additive_state += plaintext_octet;
+    context->evolving_words[context->active_word_count - 1] += plaintext_octet;
+    return octet_value;
+}
+
+void high_encode_block(struct high_state *context, uint8_t *source_buffer, uint16_t source_offset, uint8_t *destination_buffer)
+{
+    uint8_t copied_octets[7];
+    uint8_t loop_cursor;
+
+    for(loop_cursor = 0; loop_cursor < 7; loop_cursor++) {
+        copied_octets[loop_cursor] = source_buffer[source_offset + loop_cursor];
+    }
+
+    for(loop_cursor = 0; loop_cursor < 7; loop_cursor++) {
+        destination_buffer[loop_cursor] = high_encrypt_byte(context, copied_octets[loop_cursor]);
+    }
+}
+
+void high_decode_block(struct high_state *context, uint8_t *source_buffer, uint16_t source_offset, uint8_t *destination_buffer)
+{
+    uint8_t copied_octets[7];
+    uint8_t loop_cursor;
+
+    for(loop_cursor = 0; loop_cursor < 7; loop_cursor++) {
+        copied_octets[loop_cursor] = source_buffer[source_offset + loop_cursor];
+    }
+
+    for(loop_cursor = 0; loop_cursor < 7; loop_cursor++) {
+        destination_buffer[loop_cursor] = high_decrypt_byte(context, copied_octets[loop_cursor]);
+    }
+}
+
+uint8_t initialize_high(struct high_state *context, uint16_t secret_size, uint8_t secret_material[64]) {
+	 uint16_t init_cursor, key_byte_cursor, loop_cursor, odd_byte_flag;
+	    uint8_t secret_snapshot[64];
+
+	    context->feedback_register_a = 0x9e35dd8a;
+	    context->feedback_register_b = 0x8443fadf;
+	    context->feedback_register_c = 0x95045778;
+	    context->round_material[0] = 0xa44433b6;
+	    context->round_material[1] = 0xde606dfb;
+	    context->round_material[2] = 0xc7859d37;
+	    context->round_material[3] = 0xbf3dc27c;
+	    context->exceptional_cycle = 0;
+	    context->pending_slot = 0;
+
+	    for (loop_cursor = 0; loop_cursor < 8; loop_cursor++) context->feedback_cache[loop_cursor] = 0xa5 + loop_cursor;
+
+	    for (loop_cursor = 0; loop_cursor < secret_size; loop_cursor++) secret_snapshot[loop_cursor] = secret_material[loop_cursor];
+
+	    odd_byte_flag = secret_size % 2;
+	    context->active_word_count = secret_size / 2;
+	    if (odd_byte_flag != 0) context->active_word_count++;
+
+	    for (init_cursor = 0; init_cursor < 32; init_cursor++) context->evolving_words[init_cursor] = 0;
+
+	    key_byte_cursor = 0;
+	    for (init_cursor = 0; init_cursor <= (context->active_word_count - 1); init_cursor++) {
+	        if ((init_cursor == (context->active_word_count - 1)) && (odd_byte_flag != 0)) {
+	            context->evolving_words[init_cursor] = (uint32_t)secret_snapshot[key_byte_cursor] << 8;
+	        } else {
+	            context->evolving_words[init_cursor] = ((uint32_t)secret_snapshot[key_byte_cursor] << 8) + secret_snapshot[key_byte_cursor + 1];
+	            key_byte_cursor++;
+	        }
+	        key_byte_cursor++;
+	    }
+
+	    context->additive_state = 0;
+	    context->recurrence_multiplier = 0x015a4e35;
+	    context->generator_lane_a = context->generator_lane_b = context->generator_lane_c = context->generator_lane_d = 0;
+
+	    for (init_cursor = 0; init_cursor < 10; init_cursor++) high_encrypt_byte(context, init_cursor);
+
+	    uint8_t snapshot_cursor=0;
+	    uint32_t key_word_value;
+		key_word_value = 0;
+	    for (init_cursor = 0; init_cursor < 4; init_cursor++) key_word_value = (key_word_value << 8) + secret_snapshot[snapshot_cursor++];
+	    context->feedback_register_a = 0;
+	    for (init_cursor = 0; init_cursor < 4; init_cursor++) context->feedback_register_a = (context->feedback_register_a << 8) + high_encrypt_byte(context, 0xf7 + init_cursor);
+	    context->feedback_register_a = context->feedback_register_a ^ key_word_value;
+	    if (context->feedback_register_a == 0) context->feedback_register_a = 0xfea8b144;
+	    for (init_cursor = 0; init_cursor < 10; init_cursor++) high_encrypt_byte(context, init_cursor);
+
+		key_word_value = 0;
+	    for (init_cursor = 0; init_cursor < 4; init_cursor++) key_word_value = (key_word_value << 8) + secret_snapshot[snapshot_cursor++];
+	    context->feedback_register_b = 0;
+	    for (init_cursor = 0; init_cursor < 4; init_cursor++) context->feedback_register_b = (context->feedback_register_b << 8) + high_encrypt_byte(context, 0xb4 + init_cursor);
+	    context->feedback_register_b = context->feedback_register_b ^ key_word_value;
+	    if (context->feedback_register_b == 0) context->feedback_register_b = 0xcf9af131;
+	    for (init_cursor = 0; init_cursor < 10; init_cursor++) high_encrypt_byte(context, init_cursor);
+
+		key_word_value = 0;
+	    for (init_cursor = 0; init_cursor < 4; init_cursor++) key_word_value = (key_word_value << 8) + secret_snapshot[snapshot_cursor++];
+	    context->feedback_register_c = 0;
+	    for (init_cursor = 0; init_cursor < 4; init_cursor++) context->feedback_register_c = (context->feedback_register_c << 8) + high_encrypt_byte(context, 0x34 + init_cursor);
+	    context->feedback_register_c = context->feedback_register_c ^ key_word_value;
+	    if (context->feedback_register_c == 0) context->feedback_register_c = 0xcb7d64a9;
+	    for (init_cursor = 0; init_cursor < 10; init_cursor++) high_encrypt_byte(context, init_cursor);
+
+	    context->round_material[0] = context->round_material[1] = context->round_material[2] = context->round_material[3] = 0;
+
+		key_word_value = 0;
+	    for (init_cursor = 0; init_cursor < 4; init_cursor++) key_word_value = (key_word_value << 8) + secret_snapshot[snapshot_cursor++];
+	    for (init_cursor = 0; init_cursor < 4; init_cursor++) context->round_material[0] = (context->round_material[0] << 8) + high_encrypt_byte(context, 0x1f + init_cursor);
+	    context->round_material[0] = context->round_material[0] ^ key_word_value;
+	    for (init_cursor = 0; init_cursor < 10; init_cursor++) high_encrypt_byte(context, init_cursor);
+
+		key_word_value = 0;
+	    for (init_cursor = 0; init_cursor < 4; init_cursor++) key_word_value = (key_word_value << 8) + secret_snapshot[snapshot_cursor++];
+	    for (init_cursor = 0; init_cursor < 4; init_cursor++) context->round_material[1] = (context->round_material[1] << 8) + high_encrypt_byte(context, 0x36 + init_cursor);
+	    context->round_material[1] = context->round_material[1] ^ key_word_value;
+	    for (init_cursor = 0; init_cursor < 10; init_cursor++) high_encrypt_byte(context, init_cursor);
+
+		key_word_value = 0;
+	    for (init_cursor = 0; init_cursor < 4; init_cursor++) key_word_value = (key_word_value << 8) + secret_snapshot[snapshot_cursor++];
+	    for (init_cursor = 0; init_cursor < 4; init_cursor++) context->round_material[2] = (context->round_material[2] << 8) + high_encrypt_byte(context, 0xba + init_cursor);
+	    context->round_material[2] = context->round_material[2] ^ key_word_value;
+	    for (init_cursor = 0; init_cursor < 10; init_cursor++) high_encrypt_byte(context, init_cursor);
+
+		key_word_value = 0;
+	    for (init_cursor = 0; init_cursor < 4; init_cursor++) key_word_value = (key_word_value << 8) + secret_snapshot[snapshot_cursor++];
+	    for (init_cursor = 0; init_cursor < 4; init_cursor++) context->round_material[3] = (context->round_material[3] << 8) + high_encrypt_byte(context, 0xcb + init_cursor);
+	    context->round_material[3] = context->round_material[3] ^ key_word_value;
+	    for (init_cursor = 0; init_cursor < 10; init_cursor++) high_encrypt_byte(context, init_cursor);
+
+	    return 0;
+}
+
+//end kirisun high cipher functions
+
 void kirisun_high_keystream_creation(dsd_state *state)
 {
-  UNUSED(state);
+  uint8_t slot = 0;
+  if (state->currentslot == 0)
+    slot = 0;
+  else slot = 1;
+
+  uint32_t lfsr = 0;
+  if (state->currentslot == 0)
+    lfsr = (uint32_t)state->payload_mi;
+  else lfsr = (uint32_t)state->payload_miR;
+
+  unsigned char userkeyhexa[32]; memset(userkeyhexa, 0, sizeof(userkeyhexa));
+  unsigned char realkey[32]; memset(realkey, 0, sizeof(realkey));
+  unsigned char lfsrhexa[4]; memset(lfsrhexa, 0, sizeof(lfsrhexa));
+  uint8_t ks_bytes[128]; memset(ks_bytes, 0, sizeof(ks_bytes));
+
+  lfsrhexa[0] = (lfsr >> 24) & 0xFF;
+  lfsrhexa[1] = (lfsr >> 16) & 0xFF;
+  lfsrhexa[2] = (lfsr >> 8)  & 0xFF;
+  lfsrhexa[3] = (lfsr >> 0)  & 0xFF;
+
+  uint64_t K1 = state->A1[slot];
+  uint64_t K2 = state->A2[slot];
+  uint64_t K3 = state->A3[slot];
+  uint64_t K4 = state->A4[slot];
+
+  if (K1 != 0 && K2 != 0 && K3 != 0 && K4 != 0)
+    state->aes_key_loaded[slot] = 1;
+  else state->aes_key_loaded[slot] = 0;
+
+  if (state->aes_key_loaded[slot] == 1)
+  {
+
+    u64_to_bytes_be(K1, &userkeyhexa[0]);
+    u64_to_bytes_be(K2, &userkeyhexa[8]);
+    u64_to_bytes_be(K3, &userkeyhexa[16]);
+    u64_to_bytes_be(K4, &userkeyhexa[24]);
+
+    for(int i=0;i<32;i++) realkey[i]=userkeyhexa[i];
+
+    // printf("=== userkey input (32 bytes) ===\n");
+    // print_hex(userkeyhexa,32);
+
+    /* --- MD2II first pass --- */
+    n1global=32;
+    unsigned char h4[n1]; memset(h4, 0, sizeof(h4));
+    MD2II_init();
+    MD2II_hashing(realkey,32);
+    MD2II_end(h4);
+    for(int i=0;i<32;i++) realkey[i]=h4[i];
+
+    // printf("=== realkey final (32 bytes) ===\n");
+    // print_hex(realkey,32);
+
+    n1global=32;
+    MD2II_init();
+    MD2II_hashing(lfsrhexa,4);
+    MD2II_hashing(realkey,32);
+    MD2II_end(h4);
+
+    // printf("h4[0..7]: ");
+    // print_hex(h4,8);
+
+    uint8_t inv[126]; memset(inv, 0, sizeof(inv));
+    for (int i = 0; i < 126; i++)
+      inv[i] = h4[i % 32];
+
+    n1global=64;
+    MD2II_init();
+    MD2II_hashing(lfsrhexa,4);
+    MD2II_hashing(realkey,32);
+    MD2II_end(h4);
+
+    /* --- keystream output --- */
+    uint8_t output[133]; memset(output, 0, sizeof(output));
+
+    high_state cipher_state;
+    initialize_high(&cipher_state, 64, h4);
+
+    for (int i = 0; i < 19; i++)
+      high_encode_block(&cipher_state, inv, i*7, output+(i*7));
+
+    // printf("keystream output (128 bytes):\n");
+    // print_hex(output,128);
+
+    //store ks_bytes to storage
+    for (int i = 0; i < 128; i++)
+      ks_bytes[i] = output[i];
+
+    if (slot == 0)
+      memcpy(state->ks_octetL, ks_bytes, sizeof(ks_bytes));
+    else memcpy(state->ks_octetR, ks_bytes, sizeof(ks_bytes));
+
+    //debug ks_bytes
+    // fprintf (stderr, "KS: ");
+    // for (int i = 0; i < 128; i++)
+    // {
+    //   if ((i != 0) && ((i%16)==0))
+    //     fprintf (stderr, "\n    ");
+    //   fprintf (stderr, "%02X ", ks_bytes[i]);
+    // }
+    // fprintf (stderr, "\n");
+
+  }
 }
 
 //start alg 39 "top"
