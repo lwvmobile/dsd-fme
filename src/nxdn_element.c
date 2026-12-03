@@ -2518,7 +2518,7 @@ void nxdn_sdcall_header(dsd_opts * opts, dsd_state * state, uint8_t * Message)
   //next line
   fprintf (stderr, "\n ");
 
-  fprintf (stderr, "Blocks: %d; Padding: %d; ", block_count, pad_bytes);
+  fprintf (stderr, "Blocks: %d; Padding: %d; ", block_count+1, pad_bytes);
 
   if (cipher)
   {
@@ -2550,10 +2550,8 @@ void nxdn_sdcall_header(dsd_opts * opts, dsd_state * state, uint8_t * Message)
   //clear storage
   memset(state->dmr_pdu_sf[0], 0, sizeof(state->dmr_pdu_sf[0]));
 
-  //set header block expected value
-  if (block_count > 0)
-    state->data_header_blocks[0] = block_count;
-  else state->data_header_blocks[0] = 1;
+  //block_count is reported as -1 of blocks, so 0 is valid for 1 block
+  state->data_header_blocks[0] = block_count;
 
   //set padding bytes (needed for ks application, crc check, valid len of data)
   state->data_header_padding[0] = pad_bytes;
@@ -2649,7 +2647,7 @@ void nxdn_dcall_header(dsd_opts * opts, dsd_state * state, uint8_t * Message)
   //next line
   fprintf (stderr, "\n ");
 
-  fprintf (stderr, "Blocks: %d; Padding: %d; TX Frag: %d; ", block_count, pad_bytes, tx_frag_count);
+  fprintf (stderr, "Blocks: %d; Padding: %d; TX Frag: %d; ", block_count+1, pad_bytes, tx_frag_count);
 
   if (cipher)
   {
@@ -2700,10 +2698,8 @@ void nxdn_dcall_header(dsd_opts * opts, dsd_state * state, uint8_t * Message)
   //clear storage
   memset(state->dmr_pdu_sf[0], 0, sizeof(state->dmr_pdu_sf[0]));
 
-  //set header block expected value
-  if (block_count > 0)
-    state->data_header_blocks[0] = block_count;
-  else state->data_header_blocks[0] = 1;
+  //NOTE: block_count is reported as -1 of blocks, so 0 is valid for 1 block
+  state->data_header_blocks[0] = block_count;
 
   //set padding bytes (needed for ks application, crc check, valid len of data)
   state->data_header_padding[0] = pad_bytes;
@@ -2728,7 +2724,7 @@ int nxdn_dcall_data(dsd_opts * opts, dsd_state * state, int type, uint8_t * Mess
   uint8_t blk_num = (uint8_t)ConvertBitIntoBytes(Message+12, 4);
 
   fprintf (stderr, "\n %s", KCYN);
-  fprintf (stderr, "Data Call (%d/%d); ", pf_num, blk_num);
+  fprintf (stderr, "Data Call (%d/%d); ", pf_num+1, blk_num+1);
   fprintf (stderr, "%s", KNRM);
 
   int byte_len = 20; //relevant number of user data bytes in UDCH
@@ -2761,7 +2757,7 @@ int nxdn_dcall_data(dsd_opts * opts, dsd_state * state, int type, uint8_t * Mess
 
   if (blk_num > state->data_header_blocks[0])
   {
-    fprintf (stderr, "Block Num Exceeds Header Reported (%d/%d); ", state->data_header_blocks[0], blk_num);
+    fprintf (stderr, "Block Num Exceeds Header Reported (%d/%d); ", state->data_header_blocks[0]+1, blk_num+1);
     state->data_header_valid[0] = 0;
     return -1;
   }
@@ -2929,12 +2925,38 @@ int nxdn_dcall_data(dsd_opts * opts, dsd_state * state, int type, uint8_t * Mess
     {
       uint8_t opcode = (uint8_t)ConvertBitIntoBytes(state->dmr_pdu_sf[0], 8);
       uint8_t nmea = (uint8_t)ConvertBitIntoBytes(state->dmr_pdu_sf[0]+8, 8);
-      uint32_t reverse = (uint8_t)ConvertBitIntoBytes(state->dmr_pdu_sf[0], 24); //observed 3 bytes of zeroes
+      uint32_t reverse = (uint32_t)ConvertBitIntoBytes(state->dmr_pdu_sf[0], 24); //observed 3 bytes of zeroes
       if (opcode == 0x06 && (nmea == '$' || nmea == '!')) //may only need to check one of the other
       {
         //Check NMEA Sentence
         fprintf (stderr, "\n ");
         nmea_sentence_checker(opts, state, state->dmr_pdu_sf[0]+8, 0, total_bytes);
+      }
+      else if (opcode == 0x83 && nmea == 0)
+      {
+
+        if (total_bytes < 6) //6 for CRC32 and 2 byte header
+        {
+          fprintf (stderr, "\n Total Bytes After Overhead Less Than Required for Text Message; ");
+          state->data_header_valid[0] = 0;
+          return -1;
+        }
+
+        //text message format spanning at +2 bytes to CRC and padding
+        uint8_t text_bytes[total_bytes];
+        memset(text_bytes, 0, sizeof(text_bytes));
+        int text_len = total_bytes - 4 - 2; //minus CRC32 and header
+
+        pack_bit_array_into_byte_array(state->dmr_pdu_sf[0]+16, text_bytes, text_len);
+        utf8_to_text(state, 1, text_len, text_bytes);
+
+        uint32_t source = state->dmr_lrrp_source[0];
+        uint32_t target = state->dmr_lrrp_target[0];
+
+        char comp_string[500]; memset (comp_string, 0, sizeof(comp_string));
+        sprintf (comp_string, "TMS SRC: %d; TGT: %d;", source, target);
+        watchdog_event_datacall (opts, state, source, target, comp_string, 0);
+
       }
       else if (reverse == 0)
       {
