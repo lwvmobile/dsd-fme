@@ -81,9 +81,9 @@ if (TYPED)
     add_definitions(-DTYPE_D_DECODE)
 endif ()
 
-#use cmake option -DDCR=OFF to disable Japanese DCR (NXDN Variant) Decoding (enabled by default)
+#use cmake option -DDCR=OFF to disable Japanese DCR (NXDN Variant) Decoding (disabled by default due to lich code sharing)
 option(DCR
-    "Build with Japanese DCR (NXDN Variant) Decoding Enabled" ON)
+    "Build with Japanese DCR (NXDN Variant) Decoding Enabled" OFF)
 if (DCR)
     add_definitions(-DJPNDCR_DECODE)
 endif ()

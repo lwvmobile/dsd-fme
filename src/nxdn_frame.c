@@ -131,9 +131,14 @@ void nxdn_frame (dsd_opts * opts, dsd_state * state)
 	lich = lich_full >> 1;
 
 	#ifdef JPNDCR_DECODE
-	//special cases on DCR where parity is computed over 7 bits, and not 4 bits
-	if (lich == 0x08 || lich == 0x4A || lich == 0x48 || lich == 0x46)
-		lich_parity_computed = ((lich_full >> 7) + (lich_full >> 6) + (lich_full >> 5) + (lich_full >> 4) + (lich_full >> 3) + (lich_full >> 2) + (lich_full >> 1)) & 1;
+  //special cases on DCR where parity is computed over 7 bits, and not 4 bits
+  if (lich == 0x08 || lich == 0x4A || lich == 0x48 || lich == 0x46)
+    lich_parity_computed = ((lich_full >> 7) + (lich_full >> 6) + (lich_full >> 5) + (lich_full >> 4) + (lich_full >> 3) + (lich_full >> 2) + (lich_full >> 1)) & 1;
+
+  //major issue here is that 0x48 passes both parity checks and other DCR lich codes don't
+  //so, will need to hard code this exclusive to the JPNDCR_DECODE define
+  if (lich == 0x48)
+    lich = 0x98;
 	#endif
 
 	if (lich_parity_received != lich_parity_computed)
@@ -172,7 +177,7 @@ void nxdn_frame (dsd_opts * opts, dsd_state * state)
 			break;
 		case 0x28:  //facch2 types
 		case 0x29:
-		// case 0x48: //removing from here, moving to DCR as pich_tch
+		case 0x48: //this is also on DCR, but changed that to 0x98 instead
 		case 0x49:
 			facch2 = 1;
 			break;
@@ -236,7 +241,7 @@ void nxdn_frame (dsd_opts * opts, dsd_state * state)
 			sacch2 = 1;
 			pich_tch = 1; //observed 2nd PICH is zero fill
 			break;
-		case 0x48:
+		case 0x98:
 			pich_tch = 3; //may be 1, or 2 TCH (observed possibly both)
 		case 0x4A:
 			sacch2 = 1;
