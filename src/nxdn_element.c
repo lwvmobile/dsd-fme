@@ -2661,11 +2661,13 @@ void nxdn_dcall_header(dsd_opts * opts, dsd_state * state, uint8_t * Message)
       {
         for (int i = 0; i < 3; i++)
           fprintf (stderr, "%02X", iv[i]);
+        fprintf (stderr, " ");
       }
       else
       {
         for (int i = 0; i < 8; i++)
           fprintf (stderr, "%02X", iv[i]);
+        fprintf (stderr, " ");
       }
     }
 
@@ -2881,8 +2883,8 @@ int nxdn_dcall_data(dsd_opts * opts, dsd_state * state, int type, uint8_t * Mess
       if (total_bytes%8)
         nblocks++;
       uint8_t ks_bytes[nblocks*8]; memset(ks_bytes, 0, sizeof(ks_bytes));
-      des_multi_keystream_output (state->payload_mi, key, ks_bytes, 1, nblocks);
-      unpack_byte_array_into_bit_array(ks_bytes, ks, nblocks*8);
+      des_multi_keystream_output (state->payload_mi, key, ks_bytes, 1, nblocks+1);
+      unpack_byte_array_into_bit_array(ks_bytes+8, ks, (nblocks+1)*8);
     }
     //AES
     else if (state->payload_algid == 3 && aes_key_loaded == 1)
@@ -2892,8 +2894,8 @@ int nxdn_dcall_data(dsd_opts * opts, dsd_state * state, int type, uint8_t * Mess
       if (total_bytes%16)
         nblocks++;
       uint8_t ks_bytes[nblocks*16]; memset(ks_bytes, 0, sizeof(ks_bytes));
-      aes_ofb_keystream_output (state->aes_ivR, aes_key, ks_bytes, 2, nblocks);
-      unpack_byte_array_into_bit_array(ks_bytes, ks, nblocks*16);
+      aes_ofb_keystream_output (state->aes_ivR, aes_key, ks_bytes, 2, nblocks+1);
+      unpack_byte_array_into_bit_array(ks_bytes+16, ks, (nblocks+1)*16);
     }
 
     //Debug Data Dump (before KS)
