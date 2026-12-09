@@ -1474,6 +1474,7 @@ void p25_decode_extended_address(dsd_opts * opts, dsd_state * state, uint8_t * i
 void p25_decode_pdu_trunking(dsd_opts * opts, dsd_state * state, uint8_t * mpdu_byte);
 void p25_decode_pdu_header(dsd_opts * opts, dsd_state * state, uint8_t * input);
 void p25_decode_pdu_data(dsd_opts * opts, dsd_state * state, uint8_t * input, int len);
+void p25_decode_otar(dsd_opts * opts, dsd_state * state, uint8_t * input, int len);
 void p25_decode_rsp(uint8_t C, uint8_t T, uint8_t S, char * rsp_string);
 void p25_decode_sap(uint8_t SAP, char * sap_string);
 
@@ -1678,6 +1679,7 @@ void aes_cbc_bytewise_payload_crypt (uint8_t * iv, uint8_t * key, uint8_t * in, 
 void aes_cfb_bytewise_payload_crypt (uint8_t * iv, uint8_t * key, uint8_t * in, uint8_t * out, int type, int nblocks, int de);
 void aes_ctr_bytewise_payload_crypt (uint8_t * iv, uint8_t * key, uint8_t * payload, int type);
 void aes_ctr_bitwise_payload_crypt (uint8_t * iv, uint8_t * key, uint8_t * payload, int type);
+uint8_t aes_key_unwrap_setup (dsd_state * state, uint16_t key_id, uint8_t * payload, uint8_t * output_bytes);
 
 //Tytera / Retevis / Anytone / Kenwood / Vertex / Baofeng / Misc DMR Encryption Modes
 void tyt16_ambe2_codeword_keystream(dsd_state * state, char ambe_fr[4][24], int fnum);

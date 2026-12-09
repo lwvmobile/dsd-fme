@@ -89,6 +89,535 @@ void lfsr_64_to_128(uint8_t * iv)
 
 }
 
+void p25_decode_otar(dsd_opts * opts, dsd_state * state, uint8_t * input, int len)
+{
+  //secondary ES header
+  int fake_ptr = 2;
+  uint8_t encrypted = 0;
+  encrypted = p25_decode_es_header_2(opts, state, input+fake_ptr, &fake_ptr, len);
+  uint16_t es_offset = 14; //needed larger variable size
+  uint8_t unwrap[48]; memset(unwrap, 0, sizeof(unwrap));
+  uint8_t unwrap_success = 0;
+  unsigned long long int k1 = 0, k2 = 0, k3 = 0, k4 = 0;
+
+  //debug
+  fprintf (stderr, "\n Len of Decryption: %d;", len);
+
+  if (encrypted)
+    fprintf (stderr, "\n Encrypted OTAR Message; ");
+  else
+  {
+    uint8_t message_id = input[es_offset+0];
+    uint16_t message_len = (input[es_offset+1] << 8) | input[es_offset+2];
+    uint8_t message_fmt = input[es_offset+3];
+    uint32_t dst_rsi = (input[es_offset+4] << 16) | (input[es_offset+5] << 8) | input[es_offset+6];
+    uint32_t src_rsi = (input[es_offset+7] << 16) | (input[es_offset+8] << 8) | input[es_offset+9];
+    uint8_t message_num = (input[es_offset+10] << 8) | input[es_offset+11];
+
+    fprintf (stderr, "\n OTAR Message ID: %02X; Len: %d; FMT: %02X; DST: %d; SRC: %d;",
+                          message_id, message_len, message_fmt, dst_rsi, src_rsi);
+
+    //optional 2 octet message number, if bits set to 2
+    if ( ((message_fmt >> 4) & 3 ) == 2) fprintf (stderr, " #: %d;", message_num);
+
+    fprintf (stderr, "\n"); //line break
+
+    char message_str[36]; memset(message_str, 0, sizeof(message_str));
+
+    if      (message_id == 0x00) sprintf (message_str, " Null;");
+    else if (message_id == 0x01) sprintf (message_str, " Capabilities-Command;");
+    else if (message_id == 0x02) sprintf (message_str, " Capabilities-Response;");
+    else if (message_id == 0x03) sprintf (message_str, " Change-RSI-Command;");
+    else if (message_id == 0x04) sprintf (message_str, " Change-RSI-Response;");
+    else if (message_id == 0x05) sprintf (message_str, " Changeover-Command;");
+    else if (message_id == 0x06) sprintf (message_str, " Changeover-Response;");
+    else if (message_id == 0x07) sprintf (message_str, " Delayed-Acknowledgment;");
+    else if (message_id == 0x08) sprintf (message_str, " Delete-Key-Command;");
+    else if (message_id == 0x09) sprintf (message_str, " Delete-Key-Response;");
+    else if (message_id == 0x0A) sprintf (message_str, " Delete-Keyset-Command;");
+    else if (message_id == 0x0B) sprintf (message_str, " Delete-Keyset-Response;");
+    else if (message_id == 0x0C) sprintf (message_str, " Hello;");
+    else if (message_id == 0x0D) sprintf (message_str, " Inventory-Command;");
+    else if (message_id == 0x0E) sprintf (message_str, " Inventory-Response;");
+    else if (message_id == 0x0F) sprintf (message_str, " Key-Assignment-Command;");
+    else if (message_id == 0x10) sprintf (message_str, " Key-Assignment-Response;");
+    else if (message_id == 0x13) sprintf (message_str, " Modify-Key-Command;");
+    else if (message_id == 0x14) sprintf (message_str, " Modify-Keyset-Attributes-Command;");
+    else if (message_id == 0x15) sprintf (message_str, " Modify-Keyset-Attributes-Response;");
+    else if (message_id == 0x16) sprintf (message_str, " Negative-Acknowledgment;");
+    else if (message_id == 0x17) sprintf (message_str, " No-Service;");
+    else if (message_id == 0x1D) sprintf (message_str, " Rekey-Acknowledgment;");
+    else if (message_id == 0x1E) sprintf (message_str, " Rekey-Command;");
+    else if (message_id == 0x1F) sprintf (message_str, " Set-Date-Time;");
+    else if (message_id == 0x20) sprintf (message_str, " Warm Start Command;");
+    else if (message_id == 0x21) sprintf (message_str, " Zeroize-Command;");
+    else if (message_id == 0x22) sprintf (message_str, " Zeroize-Response;");
+    else if (message_id == 0x23) sprintf (message_str, " Deregistration-Command;");
+    else if (message_id == 0x24) sprintf (message_str, " Deregistration-Response;");
+    else if (message_id == 0x25) sprintf (message_str, " Registration-Command;");
+    else if (message_id == 0x26) sprintf (message_str, " Registration-Response;");
+    else if (message_id == 0x27) sprintf (message_str, " Unable-to-Decrypt-Response;");
+    else                         sprintf (message_str, " Reserved: %02X;", message_id);
+
+    fprintf (stderr, "%s", message_str);
+    sprintf (state->event_history_s[0].Event_History_Items[0].text_message, "%s ", message_str);
+
+    //Message Format
+    uint8_t fmt_rk = (message_fmt >> 6) & 3; //response kind
+    uint8_t fmt_mn = (message_fmt >> 4) & 3; //message number presence
+    uint8_t fmt_mc = (message_fmt >> 2) & 3; //MAC Code Presence
+    uint8_t fmt_sp = (message_fmt >> 7) & 1; //spare bit
+    uint8_t fmt_dd = (message_fmt >> 7) & 1; //done bit
+
+    fprintf (stderr, " Response Kind:");
+    if (fmt_rk == 0) fprintf (stderr, " None;");
+    if (fmt_rk == 1) fprintf (stderr, " Delayed;");
+    if (fmt_rk == 2) fprintf (stderr, " Immediate;");
+    if (fmt_rk == 3) fprintf (stderr, " Reserved;");
+
+    fprintf (stderr, " Message Numbering:");
+    if (fmt_mn == 0) fprintf (stderr, " None;");
+    if (fmt_mn == 1) fprintf (stderr, " Reserved;");
+    if (fmt_mn == 2) fprintf (stderr, " 2 Octet;");
+    if (fmt_mn == 3) fprintf (stderr, " Reserved;");
+
+    fprintf (stderr, " MAC Presence:");
+    if (fmt_mc == 0) fprintf (stderr, " None;");
+    if (fmt_mc == 1) fprintf (stderr, " Reserved;");
+    if (fmt_mc == 2) fprintf (stderr, " Enhanced (AES);");
+    if (fmt_mc == 3) fprintf (stderr, " DES;");
+
+    if (fmt_sp == 1) fprintf (stderr, " SP: %d;", fmt_sp);
+    if (fmt_dd == 1) fprintf (stderr, " Done;");
+
+    //continue to message body
+    if (fmt_mn == 2) es_offset += 12;
+    else es_offset += 10; //should only be 10 if message number octets are not present
+    if (message_id == 0x20) //Warm Start Command
+    {
+      //Decryption Instruction Block
+      uint8_t ws_di_fmt  = input[es_offset+0]; //decryption instruction format
+      uint8_t ws_alg_id  = input[es_offset+1];
+      uint16_t ws_key_id = (input[es_offset+2] << 8) | input[es_offset+3];
+
+      //if MI is present, then advance the offset by 9
+      if (ws_di_fmt) es_offset += 9; //just guessing here
+
+      //Unique Key Item Block
+      uint8_t ws_key_len  = input[es_offset+4];
+      uint8_t ws_alg_id2  = input[es_offset+5];
+      uint8_t ws_key_fmt  = input[es_offset+6];
+      uint16_t ws_st_loc  = (input[es_offset+7] << 8) | input[es_offset+8];
+      uint16_t ws_key_id2 = (input[es_offset+9] << 8) | input[es_offset+10];
+
+      fprintf (stderr, "\n Warm Start ENC Block - DIF: %02X; ALG: %02X; KID: %04X; ", ws_di_fmt, ws_alg_id, ws_key_id);
+      fprintf (stderr, "\n Warm Start KEY Block - Len: %d; ALG: %02X; Key FMT: %02X; LOC: %04X (%d); KID: %04X; ",
+                            ws_key_len, ws_alg_id2, ws_key_fmt, ws_st_loc, ws_st_loc, ws_key_id2);
+
+      es_offset += 11;
+
+      if (ws_key_fmt & 0x80)
+        fprintf (stderr, "is KEK;");
+      else fprintf (stderr, "is TEK;");
+
+      if (ws_key_fmt & 0x20)
+        fprintf (stderr, " Delete;");
+      else fprintf (stderr, " Add;");
+
+      if (ws_key_fmt & 0x1F)
+      {
+        uint8_t key_name_len = ws_key_fmt & 0x1F;
+        fprintf (stderr, " Key Name Len: %d; Name: ", ws_key_fmt);
+        //decode name with ascii chars //TODO: Sanity Check on len and ascii chars
+        // for (uint8_t x = 0; x < key_name_len; x++)
+        //   fprintf (stderr, "%c", input[es_offset+x]);
+        es_offset += key_name_len;
+      }
+
+      //Unwrap Key
+      unwrap_success = aes_key_unwrap_setup(state, ws_key_id, input+es_offset, unwrap);
+
+      if (unwrap_success)
+      {
+        for (unsigned long long int i = 0; i < 8; i++)
+        {
+          k1 <<= 8;
+          k1 |= unwrap[i+8];
+
+          k2 <<= 8;
+          k2 |= unwrap[i+16];
+
+          k3 <<= 8;
+          k3 |= unwrap[i+24];
+
+          k4 <<= 8;
+          k4 |= unwrap[i+32];
+
+        }
+
+        state->rkey_array[ws_key_id2+0x0000] = k1;
+        state->rkey_array[ws_key_id2+0x0101] = k2;
+        state->rkey_array[ws_key_id2+0x0201] = k3;
+        state->rkey_array[ws_key_id2+0x0301] = k4;
+
+        //debug
+        fprintf (stderr, "\n    KEY: %016llX", k1);
+        fprintf (stderr, "%016llX", k2);
+        fprintf (stderr, "%016llX", k3);
+        fprintf (stderr, "%016llX", k4);
+
+        sprintf (state->event_history_s[0].Event_History_Items[0].text_message, "Warm Start; KEK: %04X; KID: %04X; KEY: Unwrap Success! Temp TEK Aquired;", ws_key_id, ws_key_id2);
+
+      }
+      //unwrap failure
+      else sprintf (state->event_history_s[0].Event_History_Items[0].text_message, "Warm Start; KEK: %04X; KID: %04X; KEY: Unwrap Failure! Incorrect KEK?", ws_key_id, ws_key_id2);
+      //next optional values will be the key name (0 to 31 octets)
+    }
+
+    else if (message_id == 0x1E) //Re-Key Command
+    {
+      //Decryption Instruction Block
+      uint8_t rk_di_fmt  = input[es_offset+0]; //decryption instruction format
+      uint8_t rk_alg_id  = input[es_offset+1];
+      uint16_t rk_key_id = (input[es_offset+2] << 8) | input[es_offset+3];
+
+      //if MI is present, then advance the offset by 9
+      if (rk_di_fmt) es_offset += 9; //just guessing here
+
+      int end = 5; //arbitrary value
+
+      //Keysets Block
+      uint8_t rk_keyset_num = input[es_offset+4];
+      es_offset += 5;
+
+      //keyset loop
+      for (int n = 0; n < end; n++)
+      {
+
+        uint8_t rk_keyset_fmt = input[es_offset+0];
+        uint8_t rk_keyset_id  = input[es_offset+1];
+        uint16_t rk_alg_id2   = input[es_offset+2];
+        es_offset += 3;
+
+        end = (int)rk_keyset_num;
+
+        //sanity (best value?)
+        if (end > 5) end = 5;
+
+        fprintf (stderr, "\n Re-Key ENC Block - DIF: %02X; ALG: %02X; KID: %04X;", rk_di_fmt, rk_alg_id, rk_key_id);
+        fprintf (stderr, "\n Re-Key Keyset Block - Number of Keysets: %d; Keyset Format: %02X; Keyset ID: %02X; ALG: %02X;",
+                              rk_keyset_num, rk_keyset_fmt, rk_keyset_id, rk_alg_id2);
+
+        if (rk_keyset_fmt & 0x80)
+          fprintf (stderr, " Contains KEK(s);");
+        else fprintf (stderr, " Contains TEK(s);");
+
+        if (rk_keyset_fmt & 0x40) ////present if bit 6 of the keyset format is set to 1
+        {
+          uint32_t rk_res = (input[es_offset+0] << 16) | (input[es_offset+1] << 8) | input[es_offset+2];
+          fprintf (stderr, " RES: %06X;", rk_res);
+          es_offset += 3;
+        }
+
+        if (rk_keyset_fmt & 0x20) //present if bit 5 of the keyset format is set to 1
+        {
+          uint16_t rk_date = (input[es_offset+0] << 8) | input[es_offset+1];
+          fprintf (stderr, " Date: %02d.%02d.%04d; (%04X);", ((rk_date >> 12) & 0xF), ((rk_date >> 8) & 0x1F), ((rk_date >> 0) & 0x7F)+2000, rk_date);
+          es_offset += 2;
+        }
+
+        if (rk_keyset_fmt & 0x1F)
+        {
+          uint8_t keyset_name_len = rk_keyset_fmt & 0x1F;
+          fprintf (stderr, " Keyset Name Len: %d; Name: ", keyset_name_len);
+          //decode name with ascii chars //TODO: Sanity Check on len and ascii chars
+          // for (uint8_t x = 0; x < keyset_name_len; x++)
+          //   fprintf (stderr, "%c", input[es_offset+x]);
+          es_offset += keyset_name_len;
+        }
+
+        //Decode len and number of keys
+        uint8_t rs_key_len = input[es_offset+0];
+        uint8_t rs_num_keys = input[es_offset+1];
+
+        es_offset += 2; //1, or 2?
+
+        fprintf (stderr, "\n Re-Key Key Block - Len: %d; #Keys: %d;",
+                                rs_key_len, rs_num_keys);
+        
+
+        //run loop for each key in this keyset
+        for (uint8_t k = 0; k < rs_num_keys; k++)
+        {
+          //this information is the start of the key loop
+          uint8_t rs_key_form = input[es_offset+0];
+          uint16_t rs_sto_locn = (input[es_offset+1] << 8) | input[es_offset+2];
+          uint16_t rs_this_kid = (input[es_offset+3] << 8) | input[es_offset+4];
+
+          //may want to break this into two sections, one for len and #keys, and then one for each subsequent key value stored
+          fprintf (stderr, "\n Re-Key Key Block - Key FMT: %02X; LOC: %04X (%d); KID: %04X; ",
+                                  rs_key_form, rs_sto_locn, rs_sto_locn, rs_this_kid);
+
+          es_offset += 5;
+
+          if (rs_key_form & 0x80)
+            fprintf (stderr, "is KEK;");
+          else fprintf (stderr, "is TEK;");
+
+          if (rs_key_form & 0x20)
+            fprintf (stderr, " Delete;");
+          else fprintf (stderr, " Add;");
+
+          if (rs_key_form & 0x1F)
+          {
+            uint8_t key_name_len = rs_key_form & 0x1F;
+            fprintf (stderr, " Key Name Len: %d; Name: ", key_name_len);
+            //decode name with ascii chars //TODO: Sanity Check on len and ascii chars
+            // for (uint8_t x = 0; x < key_name_len; x++)
+            //   fprintf (stderr, "%c", input[es_offset+x]);
+            es_offset += key_name_len;
+          }
+
+          //unwrap key starting at this offset value
+          unwrap_success = aes_key_unwrap_setup(state, rk_key_id, input+es_offset, unwrap);
+
+          char rekey_str[25]; memset(rekey_str, 0, sizeof(rekey_str));
+          if (unwrap_success)
+            sprintf (rekey_str, "KID: %04X; Success! ", rs_this_kid);
+          else sprintf (rekey_str, "KID: %04X; Fail! ", rs_this_kid);
+          strcat (state->event_history_s[0].Event_History_Items[0].text_message, rekey_str);
+
+          //TODO: extract unwrapped key if successful, and append to rkey_array and also possibly to key.csv file
+          k1 = 0; k2 = 0; k3 = 0; k4 = 0;
+          if (unwrap_success)
+          {
+            for (unsigned long long int i = 0; i < 8; i++)
+            {
+              k1 <<= 8;
+              k1 |= unwrap[i+8];
+
+              k2 <<= 8;
+              k2 |= unwrap[i+16];
+
+              k3 <<= 8;
+              k3 |= unwrap[i+24];
+
+              k4 <<= 8;
+              k4 |= unwrap[i+32];
+
+            }
+
+            state->rkey_array[rs_this_kid+0x0000] = k1;
+            state->rkey_array[rs_this_kid+0x0101] = k2;
+            state->rkey_array[rs_this_kid+0x0201] = k3;
+            state->rkey_array[rs_this_kid+0x0301] = k4;
+
+            //debug
+            fprintf (stderr, "\n    KEY: %016llX", k1);
+            fprintf (stderr, "%016llX", k2);
+            fprintf (stderr, "%016llX", k3);
+            fprintf (stderr, "%016llX", k4);
+
+            //write newly unwrapped key to key file, if not FFFF temp tek
+            if (opts->key_in_file[0] != 0)
+            {
+              char * timestr = NULL;
+              char * datestr = NULL;
+              timestr = getTime(); //disable if memory leak arises
+              datestr = getDate(); //disable if memory leak arises
+
+              FILE * fp;
+              fp = fopen(opts->key_in_file, "a");
+              if (fp == NULL)
+                printf("Unable to open file '%s'\n", opts->key_in_file);
+              else
+              {
+                fprintf (fp, "\n");
+                fprintf (fp, "%04X,", rs_this_kid);
+                fprintf (fp, "%016llX,", k1);
+                fprintf (fp, "%016llX,", k2);
+                fprintf (fp, "%016llX,", k3);
+                fprintf (fp, "%016llX,", k4);
+                fprintf (fp, "OTAR REKEY,");
+                fprintf (fp, "RSI: %d,", dst_rsi);
+                fprintf (fp, "%s_%s", datestr, timestr);
+                fclose (fp);
+                fp = NULL;
+              }
+
+              if (timestr != NULL)
+                free (timestr);
+              timestr = NULL;
+
+              if (datestr != NULL)
+                free (datestr);
+              datestr = NULL;
+
+            }
+
+          }
+          
+          es_offset += rs_key_len;
+
+        } //end key k loop
+
+      } //end keyset n loop
+
+      //TODO: Extract and Calculate MAC
+      // es_offset += 6; //seems to vary
+      // uint8_t  mac_alg = input[es_offset+0];
+      // uint16_t mac_kid = (input[es_offset+1] << 8) | input[es_offset+2];
+      // uint32_t mac_bytes = (input[es_offset+3] << 24) | (input[es_offset+4] << 16) | (input[es_offset+5] << 8) | input[es_offset+6];
+      // fprintf (stderr, "\n MAC ALG: %02X; MAC KID: %04X; MAC Bytes: %08X", mac_alg, mac_kid, mac_bytes);
+
+    } //End Re-Key Command
+
+    else if (message_id == 0x13) //Modify-Key Command (just copy and paste of RE-KEY minus keyset loop)
+    {
+      //Decryption Instruction Block
+      uint8_t rk_di_fmt  = input[es_offset+0]; //decryption instruction format
+      uint8_t rk_alg_id  = input[es_offset+1];
+      uint16_t rk_key_id = (input[es_offset+2] << 8) | input[es_offset+3];
+      es_offset += 4;
+
+      //if MI is present, then advance the offset by 9
+      if (rk_di_fmt) es_offset += 9; //just guessing here
+
+      //redo offset values with removed values from rekey
+      uint8_t rk_keyset_id  = input[es_offset+0];
+      uint16_t rk_alg_id2   = input[es_offset+1];
+      es_offset += 2;
+
+      fprintf (stderr, "\n Mod-Key ENC Block - DIF: %02X; ALG: %02X; KID: %04X;", rk_di_fmt, rk_alg_id, rk_key_id);
+      fprintf (stderr, "\n Mod-Key Keyset Block - Keyset ID: %02X; ALG: %02X;", rk_keyset_id, rk_alg_id2);
+
+      //Decode len and number of keys
+      uint8_t rs_key_len = input[es_offset+0];
+      uint8_t rs_num_keys = input[es_offset+1];
+
+      es_offset += 2;
+
+      fprintf (stderr, "\n Mod-Key Key Block - Len: %d; #Keys: %d;", rs_key_len, rs_num_keys);      
+
+      //run loop for each key in this keyset
+      for (uint8_t k = 0; k < rs_num_keys; k++)
+      {
+        //this information is the start of the key loop
+        uint8_t rs_key_form = input[es_offset+0];
+        uint16_t rs_sto_locn = (input[es_offset+1] << 8) | input[es_offset+2];
+        uint16_t rs_this_kid = (input[es_offset+3] << 8) | input[es_offset+4];
+
+        fprintf (stderr, "\n Re-Key Key Block - Key FMT: %02X; LOC: %04X (%d); KID: %04X; ",
+                                rs_key_form, rs_sto_locn, rs_sto_locn, rs_this_kid);
+
+        es_offset += 5;
+
+        if (rs_key_form & 0x80)
+          fprintf (stderr, "is KEK;");
+        else fprintf (stderr, "is TEK;");
+
+        if (rs_key_form & 0x20)
+          fprintf (stderr, " Delete;");
+        else fprintf (stderr, " Add;");
+
+        if (rs_key_form & 0x1F)
+        {
+          uint8_t key_name_len = rs_key_form & 0x1F;
+          fprintf (stderr, " Key Name Len: %d; Name: ", key_name_len);
+          //decode name with ascii chars //TODO: Sanity Check on len and ascii chars
+          // for (uint8_t x = 0; x < key_name_len; x++)
+          //   fprintf (stderr, "%c", input[es_offset+x]);
+          es_offset += key_name_len;
+        }
+
+        //unwrap key starting at this offset value
+        unwrap_success = aes_key_unwrap_setup(state, rk_key_id, input+es_offset, unwrap);
+
+        //TODO: extract unwrapped key if successful, and append to rkey_array and also possibly to key.csv file
+        k1 = 0; k2 = 0; k3 = 0; k4 = 0;
+        if (unwrap_success)
+        {
+          for (unsigned long long int i = 0; i < 8; i++)
+          {
+            k1 <<= 8;
+            k1 |= unwrap[i+8];
+
+            k2 <<= 8;
+            k2 |= unwrap[i+16];
+
+            k3 <<= 8;
+            k3 |= unwrap[i+24];
+
+            k4 <<= 8;
+            k4 |= unwrap[i+32];
+
+          }
+
+          state->rkey_array[rs_this_kid+0x0000] = k1;
+          state->rkey_array[rs_this_kid+0x0101] = k2;
+          state->rkey_array[rs_this_kid+0x0201] = k3;
+          state->rkey_array[rs_this_kid+0x0301] = k4;
+
+          //debug
+          fprintf (stderr, "\n    KEY: %016llX", k1);
+          fprintf (stderr, "%016llX", k2);
+          fprintf (stderr, "%016llX", k3);
+          fprintf (stderr, "%016llX", k4);
+
+          //write newly unwrapped key to key file, if not FFFF temp tek
+          if (opts->key_in_file[0] != 0)
+          {
+            char * timestr = NULL;
+            char * datestr = NULL;
+            timestr = getTime(); //disable if memory leak arises
+            datestr = getDate(); //disable if memory leak arises
+
+            FILE * fp;
+            fp = fopen(opts->key_in_file, "a");
+            if (fp == NULL)
+              printf("Unable to open file '%s'\n", opts->key_in_file);
+            else
+            {
+              fprintf (fp, "\n");
+              fprintf (fp, "%04X,", rs_this_kid);
+              fprintf (fp, "%016llX,", k1);
+              fprintf (fp, "%016llX,", k2);
+              fprintf (fp, "%016llX,", k3);
+              fprintf (fp, "%016llX,", k4);
+              fprintf (fp, "OTAR MODKEY,");
+              fprintf (fp, "RSI: %d,", dst_rsi);
+              fprintf (fp, "%s_%s", datestr, timestr);
+              fclose (fp);
+              fp = NULL;
+            }
+
+            if (timestr != NULL)
+              free (timestr);
+            timestr = NULL;
+
+            if (datestr != NULL)
+              free (datestr);
+            datestr = NULL;
+
+          }
+
+        }
+        
+        es_offset += rs_key_len;
+
+      } //end key k loop
+
+      //TODO: Extract and Calculate MAC
+      // es_offset += 6; //seems to vary
+      // uint8_t  mac_alg = input[es_offset+0];
+      // uint16_t mac_kid = (input[es_offset+1] << 8) | input[es_offset+2];
+      // uint32_t mac_bytes = (input[es_offset+3] << 24) | (input[es_offset+4] << 16) | (input[es_offset+5] << 8) | input[es_offset+6];
+      // fprintf (stderr, "\n MAC ALG: %02X; MAC KID: %04X; MAC Bytes: %08X", mac_alg, mac_kid, mac_bytes);
+
+    } //End Modify-Key Command
+
+  }
+}
 
 uint8_t p25_decrypt_pdu(dsd_opts * opts, dsd_state * state, uint8_t * input, uint8_t alg_id, uint16_t key_id, unsigned long long int mi, int len)
 {
