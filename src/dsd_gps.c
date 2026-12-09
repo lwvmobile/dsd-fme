@@ -361,7 +361,9 @@ void harris_lptt (dsd_opts * opts, dsd_state * state, uint8_t * input, uint32_t 
     if (gps_quality < 3) //GPS hardware present
     {
       fprintf (stderr, " GPS: %f%s, %f%s;", lat_DDMMmm, deg_glyph, lon_DDMMmm, deg_glyph);
-      if (gps_quality == 0)
+      if (lat_DDMMmm == 0 && lon_DDMMmm == 0)
+        fprintf (stderr, " No Fix;"); //observed on new system with "Last Fix" but set to all zeroes
+      else if (gps_quality == 0)
         fprintf (stderr, " Last Fix;"); //No fix still holds last values
       else if (gps_quality == 1)
         fprintf (stderr, " Curr Fix;");
@@ -396,14 +398,16 @@ void harris_lptt (dsd_opts * opts, dsd_state * state, uint8_t * input, uint32_t 
   }
 
   //save to ncurses string
-  sprintf (state->dmr_embedded_gps[slot], "(%f%s, %f%s)", lat_DDMMmm, deg_glyph, lon_DDMMmm, deg_glyph);
+  if (lat_DDMMmm == 0 && lon_DDMMmm == 0)
+    sprintf (state->dmr_embedded_gps[slot], "No GPS Coordinates Present (No Fix);");
+  else sprintf (state->dmr_embedded_gps[slot], "(%f%s, %f%s)", lat_DDMMmm, deg_glyph, lon_DDMMmm, deg_glyph);
 
   //save to event history string
   if (state->event_history_s[slot].Event_History_Items[0].source_id == src && src != 0)
     sprintf (state->event_history_s[slot].Event_History_Items[0].gps_s, "%s", state->dmr_embedded_gps[slot]);
 
   //save to LRRP report for mapping/logging
-  if (opts->lrrp_file_output == 1 && src != 0 && gps_quality != 3)
+  if (opts->lrrp_file_output == 1 && src != 0 && gps_quality != 3 && lat_DDMMmm != 0 && lon_DDMMmm != 0)
   {
 
     char * datestr = getDateS();
