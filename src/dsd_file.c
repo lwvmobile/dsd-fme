@@ -1181,6 +1181,97 @@ uint16_t ambe2_str_to_decode(dsd_opts * opts, dsd_state * state, char * ambe_str
 
 }
 
+//SDRTrunk / jmbe loads as 21 bytes (42 hex chars), every 24 bits filled on the imbe_fr[7][24]
+uint16_t imbe71_str_to_decode(dsd_opts * opts, dsd_state * state, char * imbe_str, uint8_t * ks, uint16_t ks_idx, uint8_t is_enc, uint8_t ks_available)
+{
+  char imbe_fr[7][24]; memset (imbe_fr, 0, sizeof(imbe_fr));
+  uint8_t pv_bytes[21]; memset(pv_bytes, 0, sizeof(pv_bytes));
+  parse_raw_user_string(imbe_str, pv_bytes);
+  uint8_t pv_bits[21*8]; memset(pv_bits, 0, sizeof(pv_bits));
+  unpack_byte_array_into_bit_array(pv_bytes, pv_bits, 21);
+
+  int k = 0;
+  for (size_t i = 0; i < 7; i++)
+  {
+    for (size_t j = 0; j < 24; j++)
+      imbe_fr[i][j] = pv_bits[k++];
+  }
+
+  char imbe_d[88]; memset(imbe_d, 0, sizeof(imbe_d));
+
+  //process frame information
+  state->errs = mbe_eccImbe7100x4400C0 (imbe_fr);
+  state->errs2 = state->errs;
+  mbe_demodulateImbe7100x4400Data (imbe_fr);
+  state->errs2 += mbe_eccImbe7100x4400Data (imbe_fr, imbe_d);
+
+  //keystream application
+  for (uint8_t i = 7; i < 88; i++)
+    imbe_d[i] ^= ks[(ks_idx++)%3000];
+
+  if (opts->payload == 1)
+  {
+    PrintIMBEData (opts, state, imbe_d);
+    fprintf (stderr, "7100");
+  }
+
+  //convert IMBE data to 7200 (p25p1) and finish audio processing
+  mbe_convertImbe7100to7200(imbe_d);
+  mbe_processImbe4400Dataf (state->audio_out_temp_buf, &state->errs, &state->errs2, state->err_str,
+    imbe_d, state->cur_mp, state->prev_mp, state->prev_mp_enhanced, opts->uvquality);
+
+  if (is_enc == 0 || ks_available == 1)
+  {
+
+    //convert and save to .imb file if desired
+    if (opts->mbe_out_f != NULL)
+      saveImbe4400Data (opts, state, imbe_d);
+
+    //audio out stack
+    if (opts->floating_point == 0)
+      processAudio(opts, state);
+
+    //per call wav files
+    if (opts->wav_out_f != NULL && opts->dmr_stereo_wav == 1)
+      writeSynthesizedVoice (opts, state);
+
+    //static wav file
+    if (opts->wav_out_f != NULL && opts->static_wav_file == 1)
+      writeSynthesizedVoiceMS (opts, state);
+
+    //to make the static wav file work, I had to write a work around
+    //to either play audio from left only when writing wav files,
+    //or to play from both speakers if not doing either per-call or static wav
+    if (opts->audio_out == 1 && opts->floating_point == 0)
+    {
+      if (opts->static_wav_file == 1 || opts->dmr_stereo_wav == 1)
+        playSynthesizedVoice (opts, state);
+      else playSynthesizedVoiceMS (opts, state);
+    }
+
+    if (opts->audio_out == 1 && opts->floating_point == 1)
+    {
+      memcpy (state->f_l, state->audio_out_temp_buf, sizeof(state->f_l));
+      playSynthesizedVoiceFM (opts, state);
+    }
+    //else if not floating point audio or audio out, then purge the audio buffers before they overflow and segfault
+    else if (opts->audio_out == 0)
+    {
+      if (state->audio_out_idx2 >= 800000)
+      {
+        state->audio_out_float_buf_p = state->audio_out_float_buf + 100;
+        state->audio_out_buf_p = state->audio_out_buf + 100;
+        memset (state->audio_out_float_buf, 0, 100 * sizeof (float));
+        memset (state->audio_out_buf, 0, 100 * sizeof (short));
+        state->audio_out_idx2 = 0;
+      }
+    }
+
+  }
+
+  return ks_idx;
+}
+
 uint16_t imbe_str_to_decode(dsd_opts * opts, dsd_state * state, char * imbe_str, uint8_t * ks, uint16_t ks_idx, uint8_t is_enc, uint8_t ks_available)
 {
 
@@ -1402,7 +1493,7 @@ void read_sdrtrunk_json_format (dsd_opts * opts, dsd_state * state)
       //compare protocol and set to proper codec etc
       if (strncmp ("APCO25-PHASE1", str_buffer, 13) == 0)
       {
-        //set IMBE protocol here
+        //set IMBE (7200) protocol here
         protocol = 1;
 
         //rc4 dropbyte and key len mod
@@ -1449,6 +1540,18 @@ void read_sdrtrunk_json_format (dsd_opts * opts, dsd_state * state)
 
         state->synctype = 28;
         state->lastsynctype = 28;
+      }
+
+      if (strncmp ("EDACS-PROVOICE-IMBE7100", str_buffer, 23) == 0)
+      {
+        //set IMBE (7100) protocol here
+        protocol = 4;
+
+        //disable dmra (+7 on ks_idx)
+        is_dmra = 0;
+
+        state->synctype = 14;
+        state->lastsynctype = 14;
       }
 
       //open .imb or .amb file, if desired, but only after setting a synctype
@@ -2090,6 +2193,7 @@ void read_sdrtrunk_json_format (dsd_opts * opts, dsd_state * state)
         //   fprintf (stderr, " Enc Play;");
 
       }
+
       else if (protocol == 2) //P25p2 or DMR AMBE+2
       {
         //debug print current str_buffer
@@ -2155,6 +2259,55 @@ void read_sdrtrunk_json_format (dsd_opts * opts, dsd_state * state)
           ks_idx = 0;
         }
       }
+
+      else if (protocol == 4) //ProVoice IMBE (7100)
+      {
+        //debug print current str_buffer
+        // fprintf (stderr, "\n IMBE HEX: %s", str_buffer);
+
+        if (is_enc == 1 && imbe_counter == 0 && iv_hex != 0 && state->R != 0)
+        {
+          uint8_t ks_bytes[6*8];
+          memset(ks_bytes, 0, sizeof(ks_bytes));
+          des_multi_keystream_output(iv_hex, state->R, ks_bytes, 1, 6);
+          unpack_byte_array_into_bit_array(ks_bytes, ks, 6*8);
+          iv_hex = 0;
+          ks_available = 1;
+        }
+
+        if (imbe_counter == 0)
+          ks_idx = 7;
+        else if (imbe_counter == 1)
+          ks_idx = 95;
+        else if (imbe_counter == 2)
+          ks_idx = 199;
+        else if (imbe_counter == 3)
+          ks_idx = 287;
+
+        imbe_counter++;
+
+        //42 chars (7x24) lining up with how imbe_fr is laid out in order post interleave
+        ks_idx = imbe71_str_to_decode(opts, state, str_buffer, ks, ks_idx, is_enc, ks_available);
+
+        //debug
+        // fprintf (stderr, "\n IMBE# %02d; KS_IDX: %d; ", imbe_counter, ks_idx); 
+
+        //debug
+        // if (is_enc == 1 && ks_available == 0)
+        //   fprintf (stderr, " Enc Mute;");
+        // else if (is_enc == 1 && ks_available == 1)
+        //   fprintf (stderr, " Enc Play;");
+
+        //reset imbe counter
+        if (imbe_counter == 4)
+        {
+          imbe_counter = 0;
+          ks_available = 0;
+          memset(ks, 0, sizeof(ks));
+        }
+
+      }
+
     }
 
     if (strncmp ("time", str_buffer, 4) == 0)

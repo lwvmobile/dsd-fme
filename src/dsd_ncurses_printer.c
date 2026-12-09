@@ -141,17 +141,31 @@ ncursesPrinter (dsd_opts * opts, dsd_state * state)
     {
       edacs_channel_tree[state->edacs_vc_lcn][0] = lls;
       edacs_channel_tree[state->edacs_vc_lcn][1] = state->edacs_vc_lcn;
-      edacs_channel_tree[state->edacs_vc_lcn][2] = state->lasttg;
+
+      //only set if the lasttg is not 0 (prevents TGT 0 display when returning to CC)
+      if (state->lasttg != 0)
+        edacs_channel_tree[state->edacs_vc_lcn][2] = state->lasttg;
+      
+      // if (state->ea_mode == 1 || (state->lastsrc != 0 || edacs_channel_tree[state->edacs_vc_lcn][4] != state->edacs_vc_call_type))
+      //   edacs_channel_tree[state->edacs_vc_lcn][3] = state->lastsrc;
+
+      //EA mode always has a src and tgt value on the CC, but only set if not zeroed out by EOT or sync loss after tuning
+      if (state->ea_mode == 1 && state->lastsrc != 0)
+        edacs_channel_tree[state->edacs_vc_lcn][3] = state->lastsrc;
+
       //EDACS standard does not provide source LIDs on channel update messages; instead, for the sake of display, let's
       //assume the prior source for a given LCN is still accurate, unless we have an updated one provided (or the call
       //type has changed under us).
       //
       //If you MUST have perfectly-accurate source LIDs, look at the logged CC messages yourself - incorrect source LIDs
       //may be displayed if we miss an initial call channel assignment.
-      if (state->ea_mode == 1 || (state->lastsrc != 0 || edacs_channel_tree[state->edacs_vc_lcn][4] != state->edacs_vc_call_type))
+      else if (state->ea_mode == 0 && state->lastsrc != 0x800)
         edacs_channel_tree[state->edacs_vc_lcn][3] = state->lastsrc;
-      if (state->ea_mode == 0 && state->lastsrc == 0x800) //this was from a grant update, so set this to 0
-        edacs_channel_tree[state->edacs_vc_lcn][3] = 0;
+
+      //don't set, rely on time out to zero out this (see below in print code)
+      // if (state->ea_mode == 0 && state->lastsrc == 0x800) //this was from a grant update, so set this to 0
+      //   edacs_channel_tree[state->edacs_vc_lcn][3] = 0;
+
       edacs_channel_tree[state->edacs_vc_lcn][4] = state->edacs_vc_call_type;
       edacs_channel_tree[state->edacs_vc_lcn][5] = time(NULL);
     }
@@ -1466,22 +1480,31 @@ ncursesPrinter (dsd_opts * opts, dsd_state * state)
       }
       else
       {
-        printw ("| Monitoring VC - LCN [%02d]\n", state->edacs_tuned_lcn);
+        printw ("| Monitoring VC - LCN [%02d]", state->edacs_tuned_lcn);
         //since we are tuned, keep updating the time so it doesn't disappear during call
         edacs_channel_tree[state->edacs_tuned_lcn][5] = time(NULL);
+
+        if (state->payload_algid == 0xDE && opts->p25_is_tuned == 1)
+        {
+          attron (COLOR_PAIR(1));
+          printw (" ALG: %02X;", state->payload_algid);
+          printw (" IV: %016llX", state->payload_miP);
+          attroff (COLOR_PAIR(1));
+        }
+
+        printw ("\n");
+
       }
       printw ("| SITE [%03lld][%02llX]", state->edacs_site_id, state->edacs_site_id);
 
       if (state->ea_mode == 1)
-      {
         printw (" Extended Addressing");
-      }
       else printw (" Standard/Networked");
+
       if (state->esk_mask == 0xA0)
-      {
         printw (" w/  ESK");
-      }
       else printw (" w/o ESK");
+
       printw ("\n");
     }
     for (i = 1; i <= state->edacs_lcn_count; i++)
@@ -1513,6 +1536,10 @@ ncursesPrinter (dsd_opts * opts, dsd_state * state)
         print_call = 2;
         attron (COLOR_PAIR(2));
       }
+
+      //zero out any stale values
+      else if ( (i != state->edacs_cc_lcn) && (time(NULL) - edacs_channel_tree[i][5] > 5) )
+        memset(edacs_channel_tree[i], 0, sizeof(edacs_channel_tree[i]));
 
       if (print_call != 0)
       {

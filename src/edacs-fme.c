@@ -8,19 +8,35 @@
  * XTAL Labs
  * 30 IV 2016
  * Many thanks to SP5WWP for permission to use and modify this software
- *
- * Encoder/decoder for binary BCH codes in C (Version 3.1)
- * Robert Morelos-Zaragoza
- * 1994-7
+ * 
+ * Simplified BCH 28,12 Encoder Included
  *
  * LWVMOBILE
- * 2023-11 Version EDACS-FM Florida Man Edition
+ * 2026-11 Version EDACS-FM Florida Man Edition
  *
  * ilyacodes
  * 2024-03 rewrite EDACS standard parsing to spec, add reverse-engineered EA messages
  *-----------------------------------------------------------------------------*/
 #include "dsd.h"
 
+// Generator polynomial for the EDACS (40,28) BCH code
+// x^12 + x^10 + x^8 + x^5 + x^4 + x^3 + 1 
+#define EDACS_BCH_G 0x1539
+
+//Simplified BCH 28,12 Encoder
+unsigned long long int edacs_bch_encode(unsigned long long int input)
+{
+  unsigned long long int rem = 0;
+  for (int i = 27; i >= 0; i--)
+  {
+    int feedback = ((input >> i) & 1) ^ ((rem >> 11) & 1);
+    rem = (rem << 1) & 0xFFF;
+    if (feedback)
+      rem ^= EDACS_BCH_G;
+  }
+  unsigned long long int encoded = (input << 12) | (rem & 0xFFF);
+  return encoded;
+}
 
 int isCustomAfsString(dsd_state * state) {
   return state->edacs_a_bits != 4 || state->edacs_f_bits != 4 || state->edacs_s_bits != 3;
@@ -612,8 +628,8 @@ void edacs(dsd_opts * opts, dsd_state * state)
   unsigned long long int msg_2_ec_m = msg_2_ec >> 12;
 
   //Take the message and create a new crc for it. If the newly crc-ed message matches the old one, we have a good frame.
-  unsigned long long int msg_1_ec_new_bch = edacs_bch(msg_1_ec_m) & 0xFFFFFFFFFF;
-  unsigned long long int msg_2_ec_new_bch = edacs_bch(msg_2_ec_m) & 0xFFFFFFFFFF;
+  unsigned long long int msg_1_ec_new_bch = edacs_bch_encode(msg_1_ec_m);
+  unsigned long long int msg_2_ec_new_bch = edacs_bch_encode(msg_2_ec_m);
 
   //Rename the message variables (sans BCH) for cleaner code below
   unsigned long long int msg_1 = msg_1_ec >> 12;
@@ -622,6 +638,8 @@ void edacs(dsd_opts * opts, dsd_state * state)
   if (msg_1_ec != msg_1_ec_new_bch || msg_2_ec != msg_2_ec_new_bch)
   {
     fprintf (stderr, " BCH FAIL ");
+    // fprintf (stderr, " %010X / %010X; ", msg_1_ec, msg_1_ec_new_bch);
+    // fprintf (stderr, " %010X / %010X; ", msg_2_ec, msg_2_ec_new_bch);
   }
   else //BCH Pass, continue from here.
   {

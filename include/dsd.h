@@ -1620,8 +1620,7 @@ int UDPBind (char *hostname, int portno);
 
 //EDACS
 void edacs(dsd_opts * opts, dsd_state * state);
-unsigned long long int edacs_bch (unsigned long long int message);
-void eot_cc(dsd_opts * opts, dsd_state * state); //end of TX return to CC
+void eot_cc(dsd_opts * opts, dsd_state * state);
 
 //Generic Tuning Functions
 void return_to_cc (dsd_opts * opts, dsd_state * state);

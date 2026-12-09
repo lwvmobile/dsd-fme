@@ -178,7 +178,7 @@ void processTSBK(dsd_opts * opts, dsd_state * state)
         int ssn = tsbk_byte[2] & 0x1F; //5 bit SSN from GRG_Options
 
         if ( (tga & 0x2) == 2) //WGID or WUID (working group id or working unit id)
-          fprintf (stderr, "  SG: %d; KEY: %04X; WGID: %d; ", sg, key, add);
+          fprintf (stderr, "  SG: %d; KEY: %04X; ALG: %02X; WGID: %d; ", sg, key, (add >> 16), (add & 0xFFFF));
         else fprintf (stderr, "  SG: %d; KEY: %04X; WUID: %d; ", sg, key, add);
 
         if ( (tga & 0x4) == 4) fprintf (stderr, " Simulselect"); //one-way regroup
