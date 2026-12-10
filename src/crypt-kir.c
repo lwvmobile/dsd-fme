@@ -884,9 +884,282 @@ void kirisun_low_keystream_creation(dsd_state *state)
   UNUSED(state);
 }
 
+//start middle cipher
+typedef struct {
+    uint32_t registers[16];
+    uint16_t pair_total;
+    uint16_t feedback;
+    uint32_t factor;
+    uint16_t slot;
+} middle_state;
+
+uint8_t cipher_encode_symbol(middle_state *environment, uint8_t symbol);
+uint8_t cipher_decode_symbol(middle_state *environment, uint8_t symbol);
+int cipher_prepare(middle_state *environment, uint16_t material_length, uint8_t secret_material[32]);
+void cipher_encode_seven(middle_state *environment, uint8_t *input_buffer, uint16_t origin, uint8_t *result_buffer);
+void cipher_decode_seven(middle_state *environment, uint8_t *input_buffer, uint16_t origin, uint8_t *result_buffer);
+
+static void refresh_stream(middle_state *environment)
+{
+    environment->registers[environment->slot] = (environment->registers[environment->slot] * environment->factor) + 1;
+    environment->feedback = (environment->feedback + ((environment->registers[environment->slot] >> 16) & 0x7fff));
+
+    uint8_t rotation = environment->feedback % 16;
+    if (rotation != 0) {
+        environment->feedback = (environment->feedback << rotation) | (environment->feedback >> (16 - rotation));
+    }
+}
+
+uint8_t cipher_encode_symbol(middle_state *environment, uint8_t symbol)
+{
+    uint8_t previous_symbol;
+    for (environment->slot = 0; environment->slot <= (environment->pair_total - 1); environment->slot++)
+    {
+        refresh_stream(environment);
+    }
+    previous_symbol = symbol;
+    symbol = symbol ^ (environment->feedback & 255);
+    environment->feedback = environment->feedback + previous_symbol;
+    environment->registers[environment->pair_total - 1] = environment->registers[environment->pair_total - 1] + previous_symbol;
+    return symbol;
+}
+
+uint8_t cipher_decode_symbol(middle_state *environment, uint8_t symbol)
+{
+    uint8_t recovered_symbol;
+    for (environment->slot = 0; environment->slot <= (environment->pair_total - 1); environment->slot++)
+    {
+        refresh_stream(environment);
+    }
+    symbol = symbol ^ (environment->feedback & 255);
+    recovered_symbol = symbol;
+    environment->feedback = environment->feedback + recovered_symbol;
+    environment->registers[environment->pair_total - 1] = environment->registers[environment->pair_total - 1] + recovered_symbol;
+    return symbol;
+}
+
+void cipher_encode_seven(middle_state *environment, uint8_t *input_buffer, uint16_t origin, uint8_t *result_buffer)
+{
+    uint8_t snapshot[7];
+    uint8_t lane;
+    for (lane = 0; lane < 7; lane++) {
+        snapshot[lane] = input_buffer[origin + lane];
+    }
+    for (lane = 0; lane < 7; lane++) {
+        result_buffer[lane] = cipher_encode_symbol(environment, snapshot[lane]);
+    }
+}
+
+void cipher_decode_seven(middle_state *environment, uint8_t *input_buffer, uint16_t origin, uint8_t *result_buffer)
+{
+    uint8_t snapshot[7];
+    uint8_t lane;
+    for (lane = 0; lane < 7; lane++) {
+        snapshot[lane] = input_buffer[origin + lane];
+    }
+    for (lane = 0; lane < 7; lane++) {
+        result_buffer[lane] = cipher_decode_symbol(environment, snapshot[lane]);
+    }
+}
+
+int cipher_prepare(middle_state *environment, uint16_t material_length, uint8_t secret_material[32])
+{
+    uint16_t outer_index, source_offset, key_extent, iteration, odd_length;
+    uint8_t work_material[32];
+    uint8_t mixed_symbol;
+
+    key_extent = material_length;
+    for (iteration = 0; iteration < key_extent; iteration++)
+    {
+        work_material[iteration] = secret_material[iteration];
+    }
+    odd_length = material_length % 2;
+    environment->pair_total = material_length / 2;
+    if (odd_length != 0) environment->pair_total = environment->pair_total + 1;
+
+    for (outer_index = 0; outer_index < environment->pair_total; outer_index++)
+    {
+        environment->registers[outer_index] = 0;
+    }
+
+    source_offset = 0;
+    for (outer_index = 0; outer_index <= (environment->pair_total - 1); outer_index++)
+    {
+        if ((outer_index == (environment->pair_total - 1)) && (odd_length != 0))
+        {
+            environment->registers[outer_index] = (uint32_t)secret_material[source_offset] << 8;
+        }
+        else
+        {
+            environment->registers[outer_index] = ((uint32_t)secret_material[source_offset] << 8) | secret_material[source_offset + 1];
+            source_offset = source_offset + 1;
+        }
+        source_offset = source_offset + 1;
+    }
+    environment->feedback = 0;
+    environment->factor = 0x015a4e35;
+    for (environment->slot = 0; environment->slot <= (environment->pair_total - 1); environment->slot++)
+    {
+        for (outer_index = 0; outer_index <= environment->slot; outer_index++)
+        {
+            refresh_stream(environment);
+        }
+    }
+    for (iteration = 0; iteration < key_extent; iteration++)
+    {
+        mixed_symbol = cipher_encode_symbol(environment, work_material[iteration]);
+        work_material[iteration] = work_material[iteration] ^ mixed_symbol;
+    }
+    iteration = iteration - 1;
+    for (outer_index = 1; outer_index <= ((key_extent + 1) * 10); outer_index++)
+    {
+        mixed_symbol = cipher_encode_symbol(environment, work_material[iteration]);
+        work_material[iteration] = work_material[iteration] ^ mixed_symbol;
+        iteration = iteration + 1;
+        if (iteration >= key_extent) iteration = 0;
+    }
+    odd_length = material_length % 2;
+    environment->pair_total = material_length / 2;
+    if (odd_length != 0) environment->pair_total = environment->pair_total + 1;
+
+    for (outer_index = 0; outer_index < environment->pair_total; outer_index++)
+    {
+        environment->registers[outer_index] = 0;
+    }
+
+    source_offset = 0;
+    for (outer_index = 0; outer_index <= (environment->pair_total - 1); outer_index++)
+    {
+        if ((outer_index == (environment->pair_total - 1)) && (odd_length != 0))
+        {
+            environment->registers[outer_index] = (uint32_t)work_material[source_offset] << 8;
+        }
+        else
+        {
+            environment->registers[outer_index] = ((uint32_t)work_material[source_offset] << 8) | work_material[source_offset + 1];
+            source_offset = source_offset + 1;
+        }
+        source_offset = source_offset + 1;
+    }
+    for (outer_index = 0; outer_index < key_extent; outer_index++)
+    {
+        secret_material[outer_index] = 0;
+        work_material[outer_index] = 0;
+    }
+    environment->feedback = 0;
+    environment->factor = 0x015a4e35;
+    for (environment->slot = 0; environment->slot <= (environment->pair_total - 1); environment->slot++)
+    {
+        for (outer_index = 0; outer_index <= environment->slot; outer_index++)
+        {
+            refresh_stream(environment);
+        }
+    }
+    return 0;
+}
+//end middle cipher
+
 void kirisun_middle_keystream_creation(dsd_state *state)
 {
-  UNUSED(state);
+  uint8_t slot = 0;
+  if (state->currentslot == 0)
+    slot = 0;
+  else slot = 1;
+
+  uint32_t lfsr = 0;
+  if (state->currentslot == 0)
+    lfsr = (uint32_t)state->payload_mi;
+  else lfsr = (uint32_t)state->payload_miR;
+
+  unsigned char userkeyhexa[32]; memset(userkeyhexa, 0, sizeof(userkeyhexa));
+  unsigned char realkey[32]; memset(realkey, 0, sizeof(realkey));
+  unsigned char lfsrhexa[4]; memset(lfsrhexa, 0, sizeof(lfsrhexa));
+  uint8_t ks_bytes[128]; memset(ks_bytes, 0, sizeof(ks_bytes));
+
+  lfsrhexa[0] = (lfsr >> 24) & 0xFF;
+  lfsrhexa[1] = (lfsr >> 16) & 0xFF;
+  lfsrhexa[2] = (lfsr >> 8)  & 0xFF;
+  lfsrhexa[3] = (lfsr >> 0)  & 0xFF;
+
+  uint64_t K1 = state->A1[slot];
+  uint64_t K2 = state->A2[slot];
+
+  if (K1 != 0 && K2 != 0)
+    state->aes_key_loaded[slot] = 1;
+  else state->aes_key_loaded[slot] = 0;
+
+  if (state->aes_key_loaded[slot] == 1)
+  {
+
+    u64_to_bytes_be(K1, &userkeyhexa[0]);
+    u64_to_bytes_be(K2, &userkeyhexa[8]);
+
+    for(int i=0;i<16;i++) realkey[i]=userkeyhexa[i];
+
+    // printf("=== userkey input (16 bytes) ===\n");
+    // print_hex(userkeyhexa,16);
+
+    /* --- MD2II first pass --- */
+    n1global=32;
+    unsigned char h4[n1]; memset(h4, 0, sizeof(h4));
+    MD2II_init();
+    MD2II_hashing(realkey,16);
+    MD2II_end(h4);
+    for(int i=0;i<32;i++) realkey[i]=h4[i];
+
+    // printf("=== realkey final (32 bytes) ===\n");
+    // print_hex(realkey,32);
+
+    n1global=24;
+    MD2II_init();
+    MD2II_hashing(lfsrhexa,4);
+    MD2II_hashing(realkey,32);
+    MD2II_end(h4);
+
+    // printf("h4[0..7]: ");
+    // print_hex(h4,8);
+
+    uint8_t inv[126]; memset(inv, 0, sizeof(inv));
+    for (int i = 0; i < 126; i++)
+      inv[i] = h4[i % 24];
+
+    n1global=32;
+    MD2II_init();
+    MD2II_hashing(lfsrhexa,4);
+    MD2II_hashing(realkey,32);
+    MD2II_end(h4);
+
+    /* --- keystream output --- */
+    uint8_t output[133]; memset(output, 0, sizeof(output));
+
+    middle_state cipher_state;
+    cipher_prepare(&cipher_state, 32, h4);
+
+    for (int i = 0; i < 19; i++)
+      cipher_encode_seven(&cipher_state, inv, i*7, output+(i*7));
+
+    // printf("keystream output (128 bytes):\n");
+    // print_hex(output,128);
+
+    //store ks_bytes to storage
+    for (int i = 0; i < 128; i++)
+      ks_bytes[i] = output[i];
+
+    if (slot == 0)
+      memcpy(state->ks_octetL, ks_bytes, sizeof(ks_bytes));
+    else memcpy(state->ks_octetR, ks_bytes, sizeof(ks_bytes));
+
+    //debug ks_bytes
+    // fprintf (stderr, "KS: ");
+    // for (int i = 0; i < 128; i++)
+    // {
+    //   if ((i != 0) && ((i%16)==0))
+    //     fprintf (stderr, "\n    ");
+    //   fprintf (stderr, "%02X ", ks_bytes[i]);
+    // }
+    // fprintf (stderr, "\n");
+
+  }
 }
 
 //TODO: Seperate all ciphers into a new .c file
