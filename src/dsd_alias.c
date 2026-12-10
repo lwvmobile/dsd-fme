@@ -461,10 +461,13 @@ void apx_embedded_alias_dump (dsd_opts * opts, dsd_state * state, uint8_t slot, 
       FILE * pFile; //file pointer
       //open file by name that is supplied in the ncurses terminal, or cli
       pFile = fopen (opts->group_in_file, "a");
-      fprintf (pFile, "%d,D,", rid); //may want to not use this one
-      fprintf (pFile, "%s", str);
-      fprintf (pFile, ",FQS:%05X.%03X.%06X(%d),Moto\n", wacn, sys, rid, rid);
-      fclose (pFile);
+      if (pFile != NULL)
+      {
+        fprintf (pFile, "%d,D,", rid); //may want to not use this one
+        fprintf (pFile, "%s", str);
+        fprintf (pFile, ",FQS:%05X.%03X.%06X(%d),Moto\n", wacn, sys, rid, rid);
+        fclose (pFile);
+      }
     }
 
   }
@@ -556,20 +559,23 @@ void l3h_embedded_alias_decode (dsd_opts * opts, dsd_state * state, uint8_t slot
         FILE * pFile; //file pointer
         //open file by name that is supplied in the ncurses terminal, or cli
         pFile = fopen (opts->group_in_file, "a");
-        fprintf (pFile, "%d,D,", tsrc);
-        fprintf (pFile, "%s", str);
-        fprintf (pFile, ",TG:%d,SYS:%03llX,RFSS:%lld,SITE:%lld,Harris\n", ttg, state->p2_sysid, state->p2_rfssid, state->p2_siteid);
-        fclose (pFile);
+        if (pFile != NULL)
+        {
+          fprintf (pFile, "%d,D,", tsrc);
+          fprintf (pFile, "%s", str);
+          fprintf (pFile, ",TG:%d,SYS:%03llX,RFSS:%lld,SITE:%lld,Harris\n", ttg, state->p2_sysid, state->p2_rfssid, state->p2_siteid);
+          fclose (pFile);
+        }
       }
 
     }
   }
 
   //debug
-  // fprintf (stderr, "\n WR: %d TG: %d SRC: %d Res: %d Len: %d STR: %s", wr, ttg, tsrc, res, len, str);
+  // fprintf (stderr, "\n WR: %d TG: %d SRC: %d Len: %d STR: %s", wr, ttg, tsrc, len, str);
 
   //reset storage
-  memset (state->dmr_pdu_sf[slot], 0, sizeof (state->dmr_pdu_sf[slot]));
+  memset (state->dmr_pdu_sf[slot], 0, sizeof(state->dmr_pdu_sf[slot]));
 
 }
 
@@ -624,11 +630,14 @@ void tait_iso7_embedded_alias_decode (dsd_opts * opts, dsd_state * state, uint8_
         FILE * pFile; //file pointer
         //open file by name that is supplied in the ncurses terminal, or cli
         pFile = fopen (opts->group_in_file, "a");
-        fprintf (pFile, "%d,D,", rid); //may want to not use this one
-        fprintf (pFile, "%s,", alias);
-        fprintf (pFile, "%03X,", nac); //if we find this on a trunking system, may want to add the site and rfss id
-        fprintf (pFile, "%s", ",Tait\n");
-        fclose (pFile);
+        if (pFile != NULL)
+        {
+          fprintf (pFile, "%d,D,", rid); //may want to not use this one
+          fprintf (pFile, "%s,", alias);
+          fprintf (pFile, "%03X,", nac); //if we find this on a trunking system, may want to add the site and rfss id
+          fprintf (pFile, "%s", ",Tait\n");
+          fclose (pFile);
+        }
       }
 
     }

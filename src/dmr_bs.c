@@ -586,19 +586,22 @@ void dmrBS (dsd_opts * opts, dsd_state * state)
     {
       FILE * pFile; //file pointer
       pFile = fopen (opts->dsp_out_file, "a");
-      fprintf (pFile, "\n%d 98 ", internalslot+1); //'98' is CACH designation value
-      for (i = 0; i < 6; i++) //3 byte CACH
+      if (pFile != NULL)
       {
-        int cach_byte = (state->dmr_stereo_payload[i*2] << 2) | state->dmr_stereo_payload[i*2 + 1];
-        fprintf (pFile, "%X", cach_byte);
+        fprintf (pFile, "\n%d 98 ", internalslot+1); //'98' is CACH designation value
+        for (i = 0; i < 6; i++) //3 byte CACH
+        {
+          int cach_byte = (state->dmr_stereo_payload[i*2] << 2) | state->dmr_stereo_payload[i*2 + 1];
+          fprintf (pFile, "%X", cach_byte);
+        }
+        fprintf (pFile, "\n%d 10 ", internalslot+1); //0x10 for voice burst
+        for (i = 6; i < 72; i++) //33 bytes, no CACH
+        {
+          int dsp_byte = (state->dmr_stereo_payload[i*2] << 2) | state->dmr_stereo_payload[i*2 + 1];
+          fprintf (pFile, "%X", dsp_byte);
+        }
+        fclose (pFile);
       }
-      fprintf (pFile, "\n%d 10 ", internalslot+1); //0x10 for voice burst
-      for (i = 6; i < 72; i++) //33 bytes, no CACH
-      {
-        int dsp_byte = (state->dmr_stereo_payload[i*2] << 2) | state->dmr_stereo_payload[i*2 + 1];
-        fprintf (pFile, "%X", dsp_byte);
-      }
-      fclose (pFile);
     }
 
     //run sbrc here to look for the late entry key and alg after we observe potential errors in VC6
@@ -927,19 +930,22 @@ void dmrBSBootstrap (dsd_opts * opts, dsd_state * state)
   {
     FILE * pFile; //file pointer
     pFile = fopen (opts->dsp_out_file, "a");
-    fprintf (pFile, "\n%d 98 ", internalslot+1); //'98' is CACH designation value
-    for (i = 0; i < 6; i++) //3 byte CACH
+    if (pFile != NULL)
     {
-      int cach_byte = (state->dmr_stereo_payload[i*2] << 2) | state->dmr_stereo_payload[i*2 + 1];
-      fprintf (pFile, "%X", cach_byte);
+      fprintf (pFile, "\n%d 98 ", internalslot+1); //'98' is CACH designation value
+      for (i = 0; i < 6; i++) //3 byte CACH
+      {
+        int cach_byte = (state->dmr_stereo_payload[i*2] << 2) | state->dmr_stereo_payload[i*2 + 1];
+        fprintf (pFile, "%X", cach_byte);
+      }
+      fprintf (pFile, "\n%d 10 ", internalslot+1); //0x10 for "voice burst"
+      for (i = 6; i < 72; i++) //33 bytes, no CACH
+      {
+        int dsp_byte = (state->dmr_stereo_payload[i*2] << 2) | state->dmr_stereo_payload[i*2 + 1];
+        fprintf (pFile, "%X", dsp_byte);
+      }
+      fclose (pFile);
     }
-    fprintf (pFile, "\n%d 10 ", internalslot+1); //0x10 for "voice burst"
-    for (i = 6; i < 72; i++) //33 bytes, no CACH
-    {
-      int dsp_byte = (state->dmr_stereo_payload[i*2] << 2) | state->dmr_stereo_payload[i*2 + 1];
-      fprintf (pFile, "%X", dsp_byte);
-    }
-    fclose (pFile);
   }
 
   fprintf (stderr,"%s ", timestr);

@@ -134,15 +134,18 @@ void lip_protocol_decoder (dsd_opts * opts, dsd_state * state, uint8_t * input)
 
       //open file by name that is supplied in the ncurses terminal, or cli
       pFile = fopen (opts->lrrp_out_file, "a");
-      fprintf (pFile, "%s\t", datestr );
-      fprintf (pFile, "%s\t", timestr );
-      fprintf (pFile, "%08d\t", add_hash);
-      fprintf (pFile, "%.5lf\t", latitude);
-      fprintf (pFile, "%.5lf\t", longitude);
-      fprintf (pFile, "%d\t", vt); //speed in km/h
-      fprintf (pFile, "%d\t", dt); //direction of travel
-      fprintf (pFile, "\n");
-      fclose (pFile);
+      if (pFile != NULL)
+      {
+        fprintf (pFile, "%s\t", datestr );
+        fprintf (pFile, "%s\t", timestr );
+        fprintf (pFile, "%08d\t", add_hash);
+        fprintf (pFile, "%.5lf\t", latitude);
+        fprintf (pFile, "%.5lf\t", longitude);
+        fprintf (pFile, "%d\t", vt); //speed in km/h
+        fprintf (pFile, "%d\t", dt); //direction of travel
+        fprintf (pFile, "\n");
+        fclose (pFile);
+      }
 
       if (timestr != NULL)
       {
@@ -256,15 +259,18 @@ void nmea_iec_61162_1 (dsd_opts * opts, dsd_state * state, uint8_t * input, uint
       a = nmea_cog; //long format only
     //open file by name that is supplied in the ncurses terminal, or cli
     pFile = fopen (opts->lrrp_out_file, "a");
-    fprintf (pFile, "%s\t", datestr );
-    fprintf (pFile, "%s\t", timestr ); //could switch to UTC time if desired, but would require local user offset
-    fprintf (pFile, "%08d\t", src);
-    fprintf (pFile, "%.6lf\t", latitude);
-    fprintf (pFile, "%.6lf\t", longitude);
-    fprintf (pFile, "%d\t ", s);
-    fprintf (pFile, "%d\t ", a);
-    fprintf (pFile, "\n");
-    fclose (pFile);
+    if (pFile != NULL)
+    {
+      fprintf (pFile, "%s\t", datestr );
+      fprintf (pFile, "%s\t", timestr ); //could switch to UTC time if desired, but would require local user offset
+      fprintf (pFile, "%08d\t", src);
+      fprintf (pFile, "%.6lf\t", latitude);
+      fprintf (pFile, "%.6lf\t", longitude);
+      fprintf (pFile, "%d\t ", s);
+      fprintf (pFile, "%d\t ", a);
+      fprintf (pFile, "\n");
+      fclose (pFile);
+    }
 
     if (timestr != NULL)
     {
@@ -420,15 +426,18 @@ void harris_lptt (dsd_opts * opts, dsd_state * state, uint8_t * input, uint32_t 
     //open file by name that is supplied in the ncurses terminal, or cli
     FILE * pFile; //file pointer
     pFile = fopen (opts->lrrp_out_file, "a");
-    fprintf (pFile, "%s\t", datestr );
-    fprintf (pFile, "%s\t", timestr );
-    fprintf (pFile, "%08d\t", src);
-    fprintf (pFile, "%.6lf\t", lat_DDMMmm);
-    fprintf (pFile, "%.6lf\t", lon_DDMMmm);
-    fprintf (pFile, "%d\t ", s);
-    fprintf (pFile, "%d\t ", a);
-    fprintf (pFile, "\n");
-    fclose (pFile);
+    if (pFile != NULL)
+    {
+      fprintf (pFile, "%s\t", datestr );
+      fprintf (pFile, "%s\t", timestr );
+      fprintf (pFile, "%08d\t", src);
+      fprintf (pFile, "%.6lf\t", lat_DDMMmm);
+      fprintf (pFile, "%.6lf\t", lon_DDMMmm);
+      fprintf (pFile, "%d\t ", s);
+      fprintf (pFile, "%d\t ", a);
+      fprintf (pFile, "\n");
+      fclose (pFile);
+    }
 
     if (timestr != NULL)
     {
@@ -545,16 +554,18 @@ void dmr_embedded_gps (dsd_opts * opts, dsd_state * state, uint8_t lc_bits[])
 
         //open file by name that is supplied in the ncurses terminal, or cli
         pFile = fopen (opts->lrrp_out_file, "a");
-        fprintf (pFile, "%s\t", datestr );
-        fprintf (pFile, "%s\t", timestr );
-        fprintf (pFile, "%08d\t", src);
-        fprintf (pFile, "%.5lf\t", latitude);
-        fprintf (pFile, "%.5lf\t", longitude);
-        fprintf (pFile, "0\t " ); //zero for velocity
-        fprintf (pFile, "0\t " ); //zero for azimuth
-        fprintf (pFile, "\n");
-        fclose (pFile);
-
+        if (pFile != NULL)
+        {
+          fprintf (pFile, "%s\t", datestr );
+          fprintf (pFile, "%s\t", timestr );
+          fprintf (pFile, "%08d\t", src);
+          fprintf (pFile, "%.5lf\t", latitude);
+          fprintf (pFile, "%.5lf\t", longitude);
+          fprintf (pFile, "0\t " ); //zero for velocity
+          fprintf (pFile, "0\t " ); //zero for azimuth
+          fprintf (pFile, "\n");
+          fclose (pFile);
+        }
       }
     }
   }
@@ -654,15 +665,18 @@ void apx_embedded_gps (dsd_opts * opts, dsd_state * state, uint8_t lc_bits[])
 
         //open file by name that is supplied in the ncurses terminal, or cli
         pFile = fopen (opts->lrrp_out_file, "a");
-        fprintf (pFile, "%s\t", datestr );
-        fprintf (pFile, "%s\t", timestr );
-        fprintf (pFile, "%08d\t", src);
-        fprintf (pFile, "%.5lf\t", latitude);
-        fprintf (pFile, "%.5lf\t", longitude);
-        fprintf (pFile, "0\t " ); //zero for velocity
-        fprintf (pFile, "0\t " ); //zero for azimuth
-        fprintf (pFile, "\n");
-        fclose (pFile);
+        if (pFile != NULL)
+        {
+          fprintf (pFile, "%s\t", datestr );
+          fprintf (pFile, "%s\t", timestr );
+          fprintf (pFile, "%08d\t", src);
+          fprintf (pFile, "%.5lf\t", latitude);
+          fprintf (pFile, "%.5lf\t", longitude);
+          fprintf (pFile, "0\t " ); //zero for velocity
+          fprintf (pFile, "0\t " ); //zero for azimuth
+          fprintf (pFile, "\n");
+          fclose (pFile);
+        }
 
         if (timestr != NULL)
         {
@@ -795,15 +809,18 @@ void nxdn_gps_report(dsd_opts * opts, dsd_state * state, uint8_t * input, uint32
     //open file by name that is supplied in the ncurses terminal, or cli
     FILE * pFile; //file pointer
     pFile = fopen (opts->lrrp_out_file, "a");
-    fprintf (pFile, "%s\t", datestr );
-    fprintf (pFile, "%s\t", timestr );
-    fprintf (pFile, "%08d\t", src);
-    fprintf (pFile, "%.6lf\t", latitude);
-    fprintf (pFile, "%.6lf\t", longitude);
-    fprintf (pFile, "%d\t ", s);
-    fprintf (pFile, "%d\t ", a);
-    fprintf (pFile, "\n");
-    fclose (pFile);
+    if (pFile != NULL)
+    {
+      fprintf (pFile, "%s\t", datestr );
+      fprintf (pFile, "%s\t", timestr );
+      fprintf (pFile, "%08d\t", src);
+      fprintf (pFile, "%.6lf\t", latitude);
+      fprintf (pFile, "%.6lf\t", longitude);
+      fprintf (pFile, "%d\t ", s);
+      fprintf (pFile, "%d\t ", a);
+      fprintf (pFile, "\n");
+      fclose (pFile);
+    }
 
     if (timestr != NULL)
     {

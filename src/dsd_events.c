@@ -101,24 +101,27 @@ void write_event_to_log_file (dsd_opts * opts, dsd_state * state, uint8_t slot, 
   FILE * event_log_file;
   event_log_file = fopen(opts->event_out_file, "a");
 
-  fprintf (event_log_file, "%s ", event_string);
-  if (swrite == 1)
-    fprintf (event_log_file, "Slot %d; ", slot+1);
-  fprintf (event_log_file,"\n");
+  if (event_log_file != NULL)
+  {
+    fprintf (event_log_file, "%s ", event_string);
+    if (swrite == 1)
+      fprintf (event_log_file, "Slot %d; ", slot+1);
+    fprintf (event_log_file,"\n");
 
-  char text_string[2000]; sprintf (text_string, "%s", "BUMBLEBEETUNA");
-  if (strncmp(text_string, state->event_history_s[slot].Event_History_Items[0].text_message, 13) != 0)
-    fprintf (event_log_file, "%s \n", state->event_history_s[slot].Event_History_Items[0].text_message);
-  if (strncmp(text_string, state->event_history_s[slot].Event_History_Items[0].alias, 13) != 0)
-    fprintf (event_log_file, " Talker Alias: %s \n", state->event_history_s[slot].Event_History_Items[0].alias);
-  if (strncmp(text_string, state->event_history_s[slot].Event_History_Items[0].gps_s, 13) != 0)
-    fprintf (event_log_file, " GPS: %s \n", state->event_history_s[slot].Event_History_Items[0].gps_s);
-  if (strncmp(text_string, state->event_history_s[slot].Event_History_Items[0].internal_str, 13) != 0)
-    fprintf (event_log_file, " DSD-FME: %s \n", state->event_history_s[slot].Event_History_Items[0].internal_str);
+    char text_string[2000]; sprintf (text_string, "%s", "BUMBLEBEETUNA");
+    if (strncmp(text_string, state->event_history_s[slot].Event_History_Items[0].text_message, 13) != 0)
+      fprintf (event_log_file, "%s \n", state->event_history_s[slot].Event_History_Items[0].text_message);
+    if (strncmp(text_string, state->event_history_s[slot].Event_History_Items[0].alias, 13) != 0)
+      fprintf (event_log_file, " Talker Alias: %s \n", state->event_history_s[slot].Event_History_Items[0].alias);
+    if (strncmp(text_string, state->event_history_s[slot].Event_History_Items[0].gps_s, 13) != 0)
+      fprintf (event_log_file, " GPS: %s \n", state->event_history_s[slot].Event_History_Items[0].gps_s);
+    if (strncmp(text_string, state->event_history_s[slot].Event_History_Items[0].internal_str, 13) != 0)
+      fprintf (event_log_file, " DSD-FME: %s \n", state->event_history_s[slot].Event_History_Items[0].internal_str);
 
-  //flush and close log file
-  fflush (event_log_file);
-  fclose (event_log_file);
+    //flush and close log file
+    fflush (event_log_file);
+    fclose (event_log_file);
+  }
 }
 
 // run once per loop to check for and push and update event history
