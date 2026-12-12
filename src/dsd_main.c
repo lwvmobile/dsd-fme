@@ -649,6 +649,7 @@
    opts->lcn_in_file[0] = 0;
    opts->chan_in_file[0] = 0;
    opts->key_in_file[0] = 0;
+   opts->bandplan_file[0] = 0;
    //end import filenames
    opts->szNumbers[0] = 0;
    opts->symbol_out_f = NULL;
@@ -1670,6 +1671,8 @@
    printf ("                 (See channel_map.csv for example)\n");
    printf ("  -G <file>     Import Group List Allow/Block and Label from csv file.\n");
    printf ("                 (See group.csv for example)\n");
+   printf ("  -B <file>     Import P25 Bandplan from csv file.\n");
+   printf ("                 (See p25_bandplan.csv for example)\n");
    printf ("  -T            Enable Trunking Features (NXDN/P25/EDACS/DMR) with RIGCTL/TCP or RTL Input\n");
    printf ("  -Y            Enable Scanning Mode with RIGCTL/TCP or RTL Input \n");
    printf ("                 Experimental -- Can only scan for sync with enabled decoders, don't mix NXDN and DMR/P25!\n");
@@ -1681,7 +1684,6 @@
    printf ("                 (NOTE: No Clear Distinction between Cap+ Private Voice Calls and Data Calls -- Both enabled with Data Calls) \n");
    printf ("  -I <dec>      Specify TG to Hold During Trunking (DMR, P25, NXDN Type-C Trunking)\n");
    printf ("  -U <port>     Enable RIGCTL/TCP; Set TCP Port for RIGCTL. (4532 on SDR++)\n");
-   printf ("  -B <Hertz>    Set RIGCTL Setmod Bandwidth in Hertz (0 - default - OFF)\n");
    printf ("                 P25 - 12000; NXDN48 - 7000; NXDN96: 12000; DMR - 7000-12000; EDACS/PV - 12000-24000;\n"); //redo this, or check work, or whatever
    printf ("                 May vary based on system stregnth, etc.\n");
    printf ("  -t <secs>     Set Trunking or Scan Speed VC/sync loss hangtime in seconds. (default = 1 second)\n");
@@ -2258,10 +2260,11 @@
            opts.reverse_mute = 1;
            fprintf (stderr, "Reverse Mute\n");
            break;
- 
-         case 'B': //New letter assignment for RIGCTL SetMod BW, flow down to allow temp numbers
-           sscanf (optarg, "%d", &opts.setmod_bw);
-           if (opts.setmod_bw > 25000) opts.setmod_bw = 25000; //not too high
+
+         case 'B': //new letter assignment for bandplan import
+           strncpy(opts.bandplan_file, optarg, 1023);
+           opts.bandplan_file[1023] = '\0';
+           csv_bandplan_import(&opts, &state);
            break;
  
          case 's':

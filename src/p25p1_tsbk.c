@@ -190,7 +190,7 @@ void processTSBK(dsd_opts * opts, dsd_state * state)
         //debug
         // fprintf (stderr, " T:%d G:%d A:%d;", (tga >> 2) & 1, (tga >> 1) & 1, tga & 1);
 
-        fprintf (stderr, " SSN: %02d \n", ssn);
+        fprintf (stderr, " SSN: %02d", ssn);
         fprintf (stderr, " %s",KNRM);
       }
       else

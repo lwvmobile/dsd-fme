@@ -238,6 +238,8 @@ Advanced Decoder options:
                  (See channel_map.csv for example)
   -G <file>     Import Group List Allow/Block and Label from csv file.
                  (See group.csv for example)
+  -B <file>     Import P25 Bandplan from csv file.
+                 (See p25_bandplan.csv for example)
   -T            Enable Trunking Features (NXDN/P25/EDACS/DMR) with RIGCTL/TCP or RTL Input
   -Y            Enable Scanning Mode with RIGCTL/TCP or RTL Input 
                  Experimental -- Can only scan for sync with enabled decoders, don't mix NXDN and DMR/P25!

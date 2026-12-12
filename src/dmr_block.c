@@ -1712,6 +1712,7 @@ void dmr_reset_blocks (dsd_opts * opts, dsd_state * state)
   // sprintf (state->call_string[1], "%s", "                     "); //21 spaces
   sprintf (state->dmr_lrrp_gps[0], "%s", "");
   sprintf (state->dmr_lrrp_gps[1], "%s", "");
+  memset(state->dmr_embedded_gps, 0, sizeof(state->dmr_embedded_gps));
 
   //Hytera OTA Encryption
    memset(state->hota_lc_ctx, 0, sizeof(state->hota_lc_ctx));

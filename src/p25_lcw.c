@@ -417,6 +417,8 @@ void p25_lcw (dsd_opts * opts, dsd_state * state, uint8_t LCW_bits[], uint8_t ir
         uint32_t tgt = (uint32_t)ConvertBitIntoBytes(&LCW_bits[48], 24); //can be individual, or all units (0xFFFFFF)
         fprintf (stderr, " Call Termination; TGT: %d;", tgt);
         memset (state->dmr_pdu_sf[0], 0, sizeof (state->dmr_pdu_sf[0])); //reset storage for any talker alias (or other items)
+        //fixes stale GPS persisting across some calls when noSync never occurs
+        memset(state->dmr_embedded_gps, 0, sizeof(state->dmr_embedded_gps));
         if (opts->p25_trunk == 1 && state->p25_cc_freq != 0 && opts->p25_is_tuned == 1)
         {
 
@@ -528,13 +530,24 @@ void p25_lcw (dsd_opts * opts, dsd_state * state, uint8_t LCW_bits[], uint8_t ir
       uint16_t   off = (uint32_t)ConvertBitIntoBytes(&LCW_bits[21], 9);
       uint16_t space = (uint32_t)ConvertBitIntoBytes(&LCW_bits[30], 10);
       uint32_t  base = (uint32_t)ConvertBitIntoBytes(&LCW_bits[40], 32);
-      fprintf (stderr, " Channel Identifier Update LCCIU; Iden: %X; Base: %d; BW: %d; OFF: %d; Spacing: %d;", iden, base*5, bw, off, space);
 
       state->p25_trans_off[iden] = off;
       state->p25_chan_spac[iden] = space;
       state->p25_base_freq[iden] = base;
 
-      //needed?
+      int sign = 1;
+      if (off & 10)
+        sign = 1;
+      else sign = -1;
+      off &= 0xFF;
+
+      //TODO: Test this
+      int spacing = state->p25_chan_spac[iden] * 125;
+      int offset = off * spacing * sign; //This one, or
+      // int offset = off * sign * 250000; //This one?
+
+      fprintf (stderr, " Identifier Update LCCIU; Iden: %d; Base Frequency: %d Hz; Bandwidth: %d Hz; Spacing: %d Hz; Offset: %+d Hz; FDMA", iden, base*5, bw*125, spacing, offset);
+
       state->p25_chan_type[iden] = 1; //set as old values for now
 			state->p25_chan_tdma[iden] = 0; //set as old values for now
     }
@@ -547,13 +560,29 @@ void p25_lcw (dsd_opts * opts, dsd_state * state, uint8_t LCW_bits[], uint8_t ir
       uint16_t   off = (uint32_t)ConvertBitIntoBytes(&LCW_bits[16], 14);
       uint16_t space = (uint32_t)ConvertBitIntoBytes(&LCW_bits[30], 10);
       uint32_t  base = (uint32_t)ConvertBitIntoBytes(&LCW_bits[40], 32);
-      fprintf (stderr, " Channel Identifier Update VU; Iden: %X; Base: %d; BW: %d; OFF: %d; Spacing: %d;", iden, base*5, bw_vu, off, space);
 
       state->p25_trans_off[iden] = off;
       state->p25_chan_spac[iden] = space;
       state->p25_base_freq[iden] = base;
 
-      //needed?
+      int sign = 1;
+      if (off >> 13)
+        sign = 1;
+      else sign = -1;
+      off &= 0x1FFF;
+
+      int spacing = state->p25_chan_spac[iden] * 125;
+      int offset = off * spacing * sign;
+
+      int bw = 0;
+      if (bw_vu == 4)
+        bw = 6250;
+      else if (bw_vu == 5)
+        bw = 12500;
+      else bw = 0; //unknown reserved value
+
+      fprintf (stderr, " Identifier Update VU; Iden: %d; Base Frequency: %d Hz; Bandwidth: %d Hz; Spacing: %d Hz; Offset: %+d Hz; FDMA", iden, base*5, bw, spacing, offset);
+
       state->p25_chan_type[iden] = 1; //set as old values for now
 			state->p25_chan_tdma[iden] = 0; //set as old values for now
     }

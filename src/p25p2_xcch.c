@@ -307,6 +307,9 @@ void process_SACCH_MAC_PDU (dsd_opts * opts, dsd_state * state, int payload[180]
 			state->lastsrc = 0;
 			state->lasttg = 0;
 
+      //fixes stale GPS persisting across some calls when noSync never occurs
+      memset(state->dmr_embedded_gps[0], 0, sizeof(state->dmr_embedded_gps[0]));
+
 			//close any open MBEout files
  			if (opts->mbe_out_f != NULL) closeMbeOutFile (opts, state);
 
@@ -347,6 +350,9 @@ void process_SACCH_MAC_PDU (dsd_opts * opts, dsd_state * state, int payload[180]
 			//print it and then zero out
 			state->lastsrcR = 0;
 			state->lasttgR = 0;
+
+      //fixes stale GPS persisting across some calls when noSync never occurs
+      memset(state->dmr_embedded_gps[1], 0, sizeof(state->dmr_embedded_gps[1]));
 
 			//close any open MBEout files
 			if (opts->mbe_out_fR != NULL) closeMbeOutFileR (opts, state);
@@ -417,6 +423,8 @@ void process_SACCH_MAC_PDU (dsd_opts * opts, dsd_state * state, int payload[180]
 					sprintf (state->call_string[1], "%s", "                     "); //21 spaces
 					sprintf (state->active_channel[0], "%s", "");
 					sprintf (state->active_channel[1], "%s", "");
+          //fixes stale GPS persisting across some calls when noSync never occurs
+          memset(state->dmr_embedded_gps, 0, sizeof(state->dmr_embedded_gps));
 					opts->p25_is_tuned = 0;
 					state->p25_vc_freq[0] = state->p25_vc_freq[1] = 0;
 					if (opts->setmod_bw != 0 ) SetModulation(opts->rigctl_sockfd, opts->setmod_bw);
@@ -440,6 +448,8 @@ void process_SACCH_MAC_PDU (dsd_opts * opts, dsd_state * state, int payload[180]
 					sprintf (state->call_string[1], "%s", "                     "); //21 spaces
 					sprintf (state->active_channel[0], "%s", "");
 					sprintf (state->active_channel[1], "%s", "");
+          //fixes stale GPS persisting across some calls when noSync never occurs
+          memset(state->dmr_embedded_gps, 0, sizeof(state->dmr_embedded_gps));
 					opts->p25_is_tuned = 0;
 					state->p25_vc_freq[0] = state->p25_vc_freq[1] = 0;
 					rtl_dev_tune (opts, state->p25_cc_freq);
@@ -774,6 +784,9 @@ void process_FACCH_MAC_PDU (dsd_opts * opts, dsd_state * state, int payload[156]
 			state->lastsrc = 0;
 			state->lasttg = 0;
 
+      //fixes stale GPS persisting across some calls when noSync never occurs
+      memset(state->dmr_embedded_gps[0], 0, sizeof(state->dmr_embedded_gps[0]));
+
 			//close any open MBEout files
  			if (opts->mbe_out_f != NULL) closeMbeOutFile (opts, state);
 
@@ -814,6 +827,9 @@ void process_FACCH_MAC_PDU (dsd_opts * opts, dsd_state * state, int payload[156]
 			//print it and then zero out
 			state->lastsrcR = 0;
 			state->lasttgR = 0;
+
+      //fixes stale GPS persisting across some calls when noSync never occurs
+      memset(state->dmr_embedded_gps[1], 0, sizeof(state->dmr_embedded_gps[1]));
 
 			//close any open MBEout files
 			if (opts->mbe_out_fR != NULL) closeMbeOutFileR (opts, state);

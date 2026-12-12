@@ -65,6 +65,53 @@ void p25_decode_sap(uint8_t SAP, char * sap_string)
 
 }
 
+//just decode the type for now, can expand this later on if desired.
+void decode_sndcp_pdu (dsd_opts * opts, dsd_state * state, uint16_t len, uint8_t * input)
+{
+
+  UNUSED(opts);
+  UNUSED(state);
+  UNUSED(len);
+
+  uint8_t sn_type = (input[0] >> 4) & 0xF;
+  uint8_t sn_ver  = (input[0] >> 0) & 0xF;
+
+  fprintf (stderr, "\n SNDCP ");
+  if (sn_type == 0x00)
+    fprintf (stderr, "SN-Context Activation Accept; "); //Request if inbound
+  else if (sn_type == 0x01)
+    fprintf (stderr, "SN-Context Activation Command; ");
+  else if (sn_type == 0x02)
+    fprintf (stderr, "SN-Context Deactivation Request; ");
+  else if (sn_type == 0x03)
+    fprintf (stderr, "SN-Context Activation Reject; ");
+  else if (sn_type == 0x04)
+    fprintf (stderr, "SN-Context UData; ");
+  else if (sn_type == 0x05)
+    fprintf (stderr, "SN-Context Data; ");
+  else
+    fprintf (stderr, "SN-Context Reserved Type: %X; ", sn_type);
+
+  if (sn_ver >= 0x01 && sn_ver <= 3)
+    fprintf (stderr, "TIA-102 SNDCP Version %d; ", sn_ver);
+  else if (sn_ver == 0x08)
+    fprintf (stderr, "WAI SNDCP Version 1; ");
+  else if (sn_ver > 0x08)
+    fprintf (stderr, "WAI Reserved: %X; ", sn_ver);
+  else if (sn_ver == 0)
+    fprintf (stderr, "Reserved Version: 0; ");
+  else fprintf (stderr, "TIA-102 Reserved: %X; ", sn_ver);
+
+  //NOTE: Decoding past this point is very contextual with placement
+  //of values in the SNDCP Control PDU, but usually contains values
+  //such as NSAPI, NAT, IP Compression Info, IP address, etc depending
+  //on type and also on version of that type, so probably not worth it.
+
+  //NOTE: I wrote a skip for NSAPI 0 to get here in the data grant,
+  //so we don't have to have a ton of these clog up the event log.
+
+}
+
 void lfsr_64_to_128(uint8_t * iv)
 {
   uint64_t lfsr = 0, bit = 0;
@@ -160,7 +207,7 @@ void p25_decode_otar(dsd_opts * opts, dsd_state * state, uint8_t * input, int le
     else                         sprintf (message_str, " Reserved: %02X;", message_id);
 
     fprintf (stderr, "%s", message_str);
-    sprintf (state->event_history_s[0].Event_History_Items[0].text_message, "%s ", message_str);
+    sprintf (state->event_history_s[0].Event_History_Items[0].text_message, "DST: %d; SRC; %d; %s ", dst_rsi, src_rsi, message_str);
 
     //Message Format
     uint8_t fmt_rk = (message_fmt >> 6) & 3; //response kind
@@ -985,6 +1032,9 @@ void p25_decode_pdu_data(dsd_opts * opts, dsd_state * state, uint8_t * input, in
     //now start checking for the actual message
     if (sap == 0 || sap == 4) //User Data or Packet Data (both are UDP typically, same format dmr UDP/IP data)
       decode_ip_pdu (opts, state, len+1, input+ptr);
+
+    else if (sap == 6)
+      decode_sndcp_pdu(opts, state, len+1, input+ptr);
 
     //NMEA Tier 1 Location Reporting w/ Supplimentary $PP25 string
     else if (sap == 48)

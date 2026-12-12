@@ -44,6 +44,9 @@ processTDU (dsd_opts* opts, dsd_state* state)
     sprintf (state->call_string[0], "%s", "                     "); //21 spaces
     sprintf (state->call_string[1], "%s", "                     "); //21 spaces
 
+    //fixes stale GPS persisting across some calls when noSync never occurs
+    memset(state->dmr_embedded_gps, 0, sizeof(state->dmr_embedded_gps));
+
     //reset gain
     if (opts->floating_point == 1)
         state->aout_gain = opts->audio_gain;

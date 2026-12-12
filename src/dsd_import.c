@@ -304,3 +304,108 @@ int csvKeyImportHex(dsd_opts * opts, dsd_state * state) //key import for hex key
   fclose(fp);
   return 0;
 }
+
+//import csv file with p25 bandplan information
+int csv_bandplan_import(dsd_opts * opts, dsd_state * state)
+{
+  char filename[1024] = "filename.csv";
+  sprintf (filename, "%s", opts->bandplan_file);
+  char buffer[BSIZE];
+  FILE * fp;
+  fp = fopen(filename, "r");
+  if (fp == NULL) {
+    printf("Unable to open file '%s'\n", filename);
+    exit(1);
+  }
+  
+  int row_count = 0;
+  int field_count = 0;
+
+  long int base_freq = 0; //base frequency in Hertz (851375000)
+  int spacing = 0; //usually 50 or 100
+  int iden = 0;   //0-F in decimal (0-15)
+  int type = -1; //(FDMA, TDMA, or 4SLOT)
+
+  while (fgets(buffer, BSIZE, fp))
+  {
+    field_count = 0;
+    row_count++;
+    if (row_count == 1)
+      continue; //don't want labels
+    char * field = strtok(buffer, ","); //seperate by comma
+    while (field)
+    {
+
+      if (field_count == 0)
+        sscanf (field, "%d", &iden);
+
+      if (field_count == 1)
+        sscanf (field, "%ld", &base_freq);
+
+      if (field_count == 2)
+        sscanf (field, "%d", &spacing);
+
+      if (field_count == 3)
+      {
+
+        if (strncmp(field, "FDMA", 4) == 0)
+          type = 0;
+        else if (strncmp(field, "TDMA", 4) == 0)
+          type = 3;
+        else if (strncmp(field, "4SLOT", 5) == 0)
+          type = 4;
+
+      }
+
+      field = strtok(NULL, ",");
+      field_count++;
+    }
+
+    //Skip setting if iden value out of range
+    if (iden > 15)
+      goto RESET;
+
+    //Skip setting if invalid values or not set
+    else if (type == -1)
+      goto RESET;
+
+    else if (base_freq <= 0)
+      goto RESET;
+
+    else if (spacing <= 0)
+      goto RESET;
+
+    state->p25_base_freq[iden] = base_freq / 5;   //internal and how it comes on IDEN message
+    state->p25_chan_spac[iden] = spacing   / 125; //internal and how it comes on IDEN message
+    state->p25_chan_type[iden] = type;
+
+    if (type == 0)
+    {
+      fprintf (stderr, "IDEN: %d; Base: %ld; Spacing: %d; FDMA; \n", iden, base_freq, spacing);
+      state->p25_chan_tdma[iden] = 0;
+    }
+    else if (type == 3)
+    {
+      fprintf (stderr, "IDEN: %d; Base: %ld; Spacing: %d; TDMA; \n", iden, base_freq, spacing);
+      state->p25_chan_tdma[iden] = 1;
+    }
+    else if (type == 4) //I don't even know if this really happens on P25, just going by what I got
+    {
+      fprintf (stderr, "IDEN: %d; Base: %ld; Spacing: %d; 4SLOT; \n", iden, base_freq, spacing);
+      state->p25_chan_tdma[iden] = 1; //not sure what to even set on this, but going with 6000 sps
+    }
+
+    RESET:
+
+    //reset values
+    base_freq = 0;
+    spacing = 0;
+    iden = 0;
+    type = -1;
+
+  }
+
+  fclose(fp);
+  return 0;
+
+}
