@@ -833,7 +833,7 @@ typedef struct
   long int p25_cc_freq;     //cc freq from net_stat
   long int p25_vc_freq[2]; //vc freq from voice grant updates, etc
   int p25_cc_is_tdma; //flag to tell us that the P25 control channel is TDMA so we can change symbol rate when required
-
+  uint8_t p25_custom_bandplan;
 
   //experimental symbol file capture read throttle
   int symbol_throttle; //throttle speed

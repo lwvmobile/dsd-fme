@@ -2028,114 +2028,130 @@ void process_MAC_VPDU(dsd_opts * opts, dsd_state * state, int type, unsigned lon
 		//identifier update VHF/UHF
 		if (MAC[1+len_a] == 0x74)
 		{
-			state->p25_chan_iden = MAC[2+len_a] >> 4;
-			int iden = state->p25_chan_iden;
-			int bw_vu = (MAC[2+len_a] & 0xF);
-			state->p25_trans_off[iden] = (MAC[3+len_a] << 6) | (MAC[4+len_a] >> 2);
-			state->p25_chan_spac[iden] = ((MAC[4+len_a] & 0x3) << 8) | MAC[5+len_a];
-			state->p25_base_freq[iden] = (MAC[6+len_a] << 24) | (MAC[7+len_a] << 16) | (MAC[8+len_a] << 8) | (MAC[9+len_a] << 0);
+      if (state->p25_custom_bandplan == 0)
+      {
+        state->p25_chan_iden = MAC[2+len_a] >> 4;
+        int iden = state->p25_chan_iden;
+        int bw_vu = (MAC[2+len_a] & 0xF);
+        state->p25_trans_off[iden] = (MAC[3+len_a] << 6) | (MAC[4+len_a] >> 2);
+        state->p25_chan_spac[iden] = ((MAC[4+len_a] & 0x3) << 8) | MAC[5+len_a];
+        state->p25_base_freq[iden] = (MAC[6+len_a] << 24) | (MAC[7+len_a] << 16) | (MAC[8+len_a] << 8) | (MAC[9+len_a] << 0);
 
-      int off = state->p25_trans_off[iden];
-      int sign = 1;
-      if (off >> 13)
-        sign = 1;
-      else sign = -1;
-      off &= 0x1FFF;
+        int off = state->p25_trans_off[iden];
+        int sign = 1;
+        if (off >> 13)
+          sign = 1;
+        else sign = -1;
+        off &= 0x1FFF;
 
-      int bw = 0;
-      if (bw_vu == 4)
-        bw = 6250;
-      else if (bw_vu == 5)
-        bw = 12500;
-      else bw = 0; //unknown reserved value
+        int bw = 0;
+        if (bw_vu == 4)
+          bw = 6250;
+        else if (bw_vu == 5)
+          bw = 12500;
+        else bw = 0; //unknown reserved value
 
-      int spacing = state->p25_chan_spac[iden] * 125;
-      off = off * spacing * sign;
+        int spacing = state->p25_chan_spac[iden] * 125;
+        off = off * spacing * sign;
 
-			state->p25_chan_type[iden] = 1; //set as old values for now
-			state->p25_chan_tdma[iden] = 0; //set as old values for now
+        state->p25_chan_type[iden] = 1; //set as old values for now
+        state->p25_chan_tdma[iden] = 0; //set as old values for now
 
-			fprintf (stderr, "\n Identifier Update VHF/UHF\n");
-      fprintf (stderr, " Iden: %d; Base Frequency: %ld Hz; Bandwidth: %d Hz; Spacing: %d Hz; Offset: %+d Hz; FDMA;", iden, state->p25_base_freq[iden] * 5, bw, spacing, off);
+        fprintf (stderr, "\n Identifier Update VHF/UHF\n");
+        fprintf (stderr, " Iden: %d; Base Frequency: %ld Hz; Bandwidth: %d Hz; Spacing: %d Hz; Offset: %+d Hz; FDMA;", iden, state->p25_base_freq[iden] * 5, bw, spacing, off);
+      }
+      else fprintf (stderr, "\n Identifier Update VHF/UHF (Custom Bandplan Bypass)");
 		}
 
 		//identifier update (Non-TDMA 6.2.22) (Non-VHF-UHF)
 		if (MAC[1+len_a] == 0x7D)
 		{
-			state->p25_chan_iden = MAC[2+len_a] >> 4;
-			int iden = state->p25_chan_iden;
+      if (state->p25_custom_bandplan == 0)
+      {
+        state->p25_chan_iden = MAC[2+len_a] >> 4;
+        int iden = state->p25_chan_iden;
 
-			state->p25_chan_type[iden] = 1;
-			state->p25_chan_tdma[iden] = 0;
-			int bw = ((MAC[2+len_a] & 0xF) << 5) | ((MAC[3+len_a] & 0xF8) >> 3);
-			state->p25_trans_off[iden] = (MAC[3+len_a] << 6) | (MAC[4+len_a] >> 2);
-			state->p25_chan_spac[iden] = ((MAC[4+len_a] & 0x3) << 8) | MAC[5+len_a];
-			state->p25_base_freq[iden] = (MAC[6+len_a] << 24) | (MAC[7+len_a] << 16) | (MAC[8+len_a] << 8) | (MAC[9+len_a] << 0);
+        state->p25_chan_type[iden] = 1;
+        state->p25_chan_tdma[iden] = 0;
+        int bw = ((MAC[2+len_a] & 0xF) << 5) | ((MAC[3+len_a] & 0xF8) >> 3);
+        state->p25_trans_off[iden] = (MAC[3+len_a] << 6) | (MAC[4+len_a] >> 2);
+        state->p25_chan_spac[iden] = ((MAC[4+len_a] & 0x3) << 8) | MAC[5+len_a];
+        state->p25_base_freq[iden] = (MAC[6+len_a] << 24) | (MAC[7+len_a] << 16) | (MAC[8+len_a] << 8) | (MAC[9+len_a] << 0);
 
-      int off = state->p25_trans_off[iden];
-      int sign = 1;
-      if (off & 10)
-        sign = 1;
-      else sign = -1;
-      off &= 0xFF;
+        int off = state->p25_trans_off[iden];
+        int sign = 1;
+        if (off & 10)
+          sign = 1;
+        else sign = -1;
+        off &= 0xFF;
 
-      int spacing = state->p25_chan_spac[iden] * 125;
-      int offset = off * sign * 250000; //NOTE: These have a hard-set value
+        int spacing = state->p25_chan_spac[iden] * 125;
+        int offset = off * sign * 250000; //NOTE: These have a hard-set value
 
-			fprintf (stderr, "\n Identifier Update for FDMA - (8.3.1.23)\n");
-      fprintf (stderr, " Iden: %d; Base Frequency: %ld Hz; Bandwidth: %d Hz; Spacing: %d Hz; Offset: %+d Hz; FDMA;", iden, state->p25_base_freq[iden] * 5, bw * 125, spacing, offset);
+        fprintf (stderr, "\n Identifier Update for FDMA - (8.3.1.23)\n");
+        fprintf (stderr, " Iden: %d; Base Frequency: %ld Hz; Bandwidth: %d Hz; Spacing: %d Hz; Offset: %+d Hz; FDMA;", iden, state->p25_base_freq[iden] * 5, bw * 125, spacing, offset);
+      }
+      else fprintf (stderr, "\n Identifier Update for FDMA - (8.3.1.23) (Custom Bandplan Bypass)");
 		}
 
 		//identifier update for TDMA, Abbreviated
 		if (MAC[1+len_a] == 0x73)
 		{
-			state->p25_chan_iden = MAC[2+len_a] >> 4;
-			int iden = state->p25_chan_iden;
-			state->p25_chan_tdma[iden] = 1;
-			state->p25_chan_type[iden] = MAC[2+len_a] & 0xF;
-			state->p25_trans_off[iden] = (MAC[3+len_a] << 6) | (MAC[4+len_a] >> 2);
-			state->p25_chan_spac[iden] = ((MAC[4+len_a] & 0x3) << 8) | MAC[5+len_a];
-			state->p25_base_freq[iden] = (MAC[6+len_a] << 24) | (MAC[7+len_a] << 16) | (MAC[8+len_a] << 8) | (MAC[9+len_a] << 0);
+      if (state->p25_custom_bandplan == 0)
+      {
+        state->p25_chan_iden = MAC[2+len_a] >> 4;
+        int iden = state->p25_chan_iden;
+        state->p25_chan_tdma[iden] = 1;
+        state->p25_chan_type[iden] = MAC[2+len_a] & 0xF;
+        state->p25_trans_off[iden] = (MAC[3+len_a] << 6) | (MAC[4+len_a] >> 2);
+        state->p25_chan_spac[iden] = ((MAC[4+len_a] & 0x3) << 8) | MAC[5+len_a];
+        state->p25_base_freq[iden] = (MAC[6+len_a] << 24) | (MAC[7+len_a] << 16) | (MAC[8+len_a] << 8) | (MAC[9+len_a] << 0);
 
-      int off = state->p25_trans_off[iden];
-      int sign = 1;
-      if (off >> 13)
-        sign = 1;
-      else sign = -1;
-      off &= 0x1FFF;
+        int off = state->p25_trans_off[iden];
+        int sign = 1;
+        if (off >> 13)
+          sign = 1;
+        else sign = -1;
+        off &= 0x1FFF;
 
-      int spacing = state->p25_chan_spac[iden] * 125;
-      int offset = off * sign * spacing; //correct
+        int spacing = state->p25_chan_spac[iden] * 125;
+        int offset = off * sign * spacing; //correct
 
-			fprintf (stderr, "\n Identifier Update for TDMA - Abbreviated\n");
-      fprintf (stderr, " Iden: %d; Base Frequency: %ld Hz; Spacing: %d Hz; Offset: %+d Hz; TDMA;", iden, state->p25_base_freq[iden] * 5, spacing, offset);
+        fprintf (stderr, "\n Identifier Update for TDMA - Abbreviated\n");
+        fprintf (stderr, " Iden: %d; Base Frequency: %ld Hz; Spacing: %d Hz; Offset: %+d Hz; TDMA;", iden, state->p25_base_freq[iden] * 5, spacing, offset);
+      }
+      else fprintf (stderr, "\n Identifier Update for TDMA - Abbreviated (Custom Bandplan Bypass)");
 		}
 
 		//identifier update for TDMA, Extended
 		if (MAC[1+len_a] == 0xF3)
 		{
-			state->p25_chan_iden = MAC[3+len_a] >> 4;
-			int iden = state->p25_chan_iden;
-			state->p25_chan_tdma[iden] = 1;
-			state->p25_chan_type[iden] = MAC[3+len_a] & 0xF;
-			state->p25_trans_off[iden] = (MAC[4+len_a] << 6) | (MAC[5+len_a] >> 2);
-			state->p25_chan_spac[iden] = ((MAC[5+len_a] & 0x3) << 8) | MAC[6+len_a];
-			state->p25_base_freq[iden] = (MAC[7+len_a] << 24) | (MAC[8+len_a] << 16) | (MAC[9+len_a] << 8) | (MAC[10+len_a] << 0);
-			int lwacn  = (MAC[11+len_a] << 12) | (MAC[12+len_a] << 4) | ((MAC[13+len_a] & 0xF0) >> 4);
-			int lsysid = ((MAC[13+len_a] & 0xF) << 8) | MAC[14+len_a];
+      if (state->p25_custom_bandplan == 0)
+      {
+        state->p25_chan_iden = MAC[3+len_a] >> 4;
+        int iden = state->p25_chan_iden;
+        state->p25_chan_tdma[iden] = 1;
+        state->p25_chan_type[iden] = MAC[3+len_a] & 0xF;
+        state->p25_trans_off[iden] = (MAC[4+len_a] << 6) | (MAC[5+len_a] >> 2);
+        state->p25_chan_spac[iden] = ((MAC[5+len_a] & 0x3) << 8) | MAC[6+len_a];
+        state->p25_base_freq[iden] = (MAC[7+len_a] << 24) | (MAC[8+len_a] << 16) | (MAC[9+len_a] << 8) | (MAC[10+len_a] << 0);
+        int lwacn  = (MAC[11+len_a] << 12) | (MAC[12+len_a] << 4) | ((MAC[13+len_a] & 0xF0) >> 4);
+        int lsysid = ((MAC[13+len_a] & 0xF) << 8) | MAC[14+len_a];
 
-      int off = state->p25_trans_off[iden];
-      int sign = 1;
-      if (off >> 13)
-        sign = 1;
-      else sign = -1;
-      off &= 0x1FFF;
+        int off = state->p25_trans_off[iden];
+        int sign = 1;
+        if (off >> 13)
+          sign = 1;
+        else sign = -1;
+        off &= 0x1FFF;
 
-      off = off * sign * state->p25_chan_spac[iden] * 125;
+        off = off * sign * state->p25_chan_spac[iden] * 125;
 
-			fprintf (stderr, "\n Identifier Update for TDMA - Extended\n");
-      fprintf (stderr, " Iden: %d; Base Frequency: %ld Hz; Spacing: %d Hz; Offset: %+d Hz; TDMA;", iden, state->p25_base_freq[iden] * 5, state->p25_chan_spac[iden] * 125,  off);
-			fprintf (stderr, " WACN: %05X; SYSID: %03X;", lwacn, lsysid);
+        fprintf (stderr, "\n Identifier Update for TDMA - Extended\n");
+        fprintf (stderr, " Iden: %d; Base Frequency: %ld Hz; Spacing: %d Hz; Offset: %+d Hz; TDMA;", iden, state->p25_base_freq[iden] * 5, state->p25_chan_spac[iden] * 125,  off);
+        fprintf (stderr, " WACN: %05X; SYSID: %03X;", lwacn, lsysid);
+      }
+      else fprintf (stderr, "\n Identifier Update for TDMA - Extended (Custom Bandplan Bypass)");
 		}
 
 		//Secondary Control Channel Broadcast, Explicit

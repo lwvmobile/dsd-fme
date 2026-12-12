@@ -1157,6 +1157,7 @@
    state->p2_hardset = 0;
    state->p2_is_lcch = 0;
    state->p25_cc_is_tdma = 2; //init on 2, TSBK NET_STS will set 0, TDMA NET_STS will set 1. //used to determine if we need to change symbol rate when cc hunting
+   state->p25_custom_bandplan = 0;
  
    //experimental symbol file capture read throttle
    state->symbol_throttle = 100; //throttle speed

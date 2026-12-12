@@ -378,6 +378,7 @@ int csv_bandplan_import(dsd_opts * opts, dsd_state * state)
     state->p25_base_freq[iden] = base_freq / 5;   //internal and how it comes on IDEN message
     state->p25_chan_spac[iden] = spacing   / 125; //internal and how it comes on IDEN message
     state->p25_chan_type[iden] = type;
+    state->p25_custom_bandplan = 1;
 
     if (type == 0)
     {
@@ -404,6 +405,9 @@ int csv_bandplan_import(dsd_opts * opts, dsd_state * state)
     type = -1;
 
   }
+
+  if (state->p25_custom_bandplan == 1)
+    fprintf (stderr, "P25 Custom Bandplan Enabled; Identifier Update Messages Disabled;\n");
 
   fclose(fp);
   return 0;
