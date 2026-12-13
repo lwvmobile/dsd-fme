@@ -2054,6 +2054,7 @@ void process_MAC_VPDU(dsd_opts * opts, dsd_state * state, int type, unsigned lon
         int spacing = state->p25_chan_spac[iden] * 125;
         off = off * spacing * sign;
 
+        state->p25_trans_off[iden] = off;
         state->p25_chan_type[iden] = 1; //set as old values for now
         state->p25_chan_tdma[iden] = 0; //set as old values for now
 
@@ -2087,6 +2088,7 @@ void process_MAC_VPDU(dsd_opts * opts, dsd_state * state, int type, unsigned lon
 
         int spacing = state->p25_chan_spac[iden] * 125;
         int offset = off * sign * 250000; //NOTE: These have a hard-set value
+        state->p25_trans_off[iden] = offset;
 
         fprintf (stderr, "\n Identifier Update for FDMA - (8.3.1.23)\n");
         fprintf (stderr, " Iden: %d; Base Frequency: %ld Hz; Bandwidth: %d Hz; Spacing: %d Hz; Offset: %+d Hz; FDMA;", iden, state->p25_base_freq[iden] * 5, bw * 125, spacing, offset);
@@ -2116,6 +2118,7 @@ void process_MAC_VPDU(dsd_opts * opts, dsd_state * state, int type, unsigned lon
 
         int spacing = state->p25_chan_spac[iden] * 125;
         int offset = off * sign * spacing; //correct
+        state->p25_trans_off[iden] = offset;
 
         fprintf (stderr, "\n Identifier Update for TDMA - Abbreviated\n");
         fprintf (stderr, " Iden: %d; Base Frequency: %ld Hz; Spacing: %d Hz; Offset: %+d Hz; TDMA;", iden, state->p25_base_freq[iden] * 5, spacing, offset);
@@ -2146,6 +2149,7 @@ void process_MAC_VPDU(dsd_opts * opts, dsd_state * state, int type, unsigned lon
         off &= 0x1FFF;
 
         off = off * sign * state->p25_chan_spac[iden] * 125;
+        state->p25_trans_off[iden] = off;
 
         fprintf (stderr, "\n Identifier Update for TDMA - Extended\n");
         fprintf (stderr, " Iden: %d; Base Frequency: %ld Hz; Spacing: %d Hz; Offset: %+d Hz; TDMA;", iden, state->p25_base_freq[iden] * 5, state->p25_chan_spac[iden] * 125,  off);
@@ -2196,7 +2200,8 @@ void process_MAC_VPDU(dsd_opts * opts, dsd_state * state, int type, unsigned lon
       fprintf (stderr, "  RFSS [%03d] SITE ID [%03d] CHAN1 [%04X] SSC [%02X] CHAN2 [%04X] SSC [%02X]", rfssid, siteid, channel1, sysclass1, channel2, sysclass2);
 
       freq1 = process_channel_to_freq (opts, state, channel1);
-      freq2 = process_channel_to_freq (opts, state, channel2);
+      if (channel1 != channel2)
+        freq2 = process_channel_to_freq (opts, state, channel2);
 
 			//place the cc freq into the list at index 0 if 0 is empty so we can hunt for rotating CCs without user LCN list
 			cc_scc_freq_stash(state, freq1);

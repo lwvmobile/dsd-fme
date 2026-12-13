@@ -10,6 +10,8 @@
 
 #include "dsd.h"
 
+// #define DEBUG_INPUT_FREQ //also print the input frequency (+offset)to the channel found
+
 //P25
 long int process_channel_to_freq (dsd_opts * opts, dsd_state * state, int channel)
 {
@@ -41,7 +43,7 @@ long int process_channel_to_freq (dsd_opts * opts, dsd_state * state, int channe
 	if (state->trunk_chan_map[channel] != 0)
 	{
 		freq = state->trunk_chan_map[channel];
-		fprintf (stderr, "\n  Frequency [%.6lf] MHz", (double)freq/1000000);
+		fprintf (stderr, "\n  Frequency: %.6lf MHz;", (double)freq/1000000);
 		return (freq);
 	}
 
@@ -51,7 +53,11 @@ long int process_channel_to_freq (dsd_opts * opts, dsd_state * state, int channe
 		if (state->p25_base_freq[iden] != 0)
 		{
 			freq = (state->p25_base_freq[iden] * 5) + ( step * state->p25_chan_spac[iden] * 125);
-      fprintf (stderr, "\n  Frequency [%.6lf] MHz", (double)freq/1000000);
+      fprintf (stderr, "\n  Frequency: %.6lf MHz;", (double)freq/1000000);
+      #ifdef DEBUG_INPUT_FREQ
+      long int input_freq = freq + state->p25_trans_off[iden];
+      fprintf (stderr, " Input: %.6lf Mhz;", (double)input_freq/1000000);
+      #endif
       return (freq);
 		}
 		else

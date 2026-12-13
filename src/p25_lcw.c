@@ -239,7 +239,8 @@ void p25_lcw (dsd_opts * opts, dsd_state * state, uint8_t LCW_bits[], uint8_t ir
         fprintf (stderr, "  RFSS [%03d] SITE ID [%03d] CHAN1 [%04X] SSC [%02X] CHAN2 [%04X] SSC [%02X]", rfssid, siteid, channel1, sysclass1, channel2, sysclass2);
 
         freq1 = process_channel_to_freq (opts, state, channel1);
-        freq2 = process_channel_to_freq (opts, state, channel2);
+        if (channel1 != channel2)
+          freq2 = process_channel_to_freq (opts, state, channel2);
 
         cc_scc_freq_stash(state, freq1);
         cc_scc_freq_stash(state, freq2);
@@ -547,6 +548,7 @@ void p25_lcw (dsd_opts * opts, dsd_state * state, uint8_t LCW_bits[], uint8_t ir
         int spacing = state->p25_chan_spac[iden] * 125;
         int offset = off * spacing * sign; //This one, or
         // int offset = off * sign * 250000; //This one?
+        state->p25_trans_off[iden] = offset;
 
         fprintf (stderr, " Identifier Update LCCIU; Iden: %d; Base Frequency: %d Hz; Bandwidth: %d Hz; Spacing: %d Hz; Offset: %+d Hz; FDMA", iden, base*5, bw*125, spacing, offset);
 
@@ -579,6 +581,7 @@ void p25_lcw (dsd_opts * opts, dsd_state * state, uint8_t LCW_bits[], uint8_t ir
 
         int spacing = state->p25_chan_spac[iden] * 125;
         int offset = off * spacing * sign;
+        state->p25_trans_off[iden] = offset;
 
         int bw = 0;
         if (bw_vu == 4)
@@ -611,7 +614,8 @@ void p25_lcw (dsd_opts * opts, dsd_state * state, uint8_t LCW_bits[], uint8_t ir
       fprintf (stderr, "  RFSS [%03d] SITE ID [%03d] CHAN1 [%04X] SSC [%02X] CHAN2 [%04X] SSC [%02X]", rfssid, siteid, channel1, sysclass1, channel2, sysclass2);
 
       freq1 = process_channel_to_freq (opts, state, channel1);
-      freq2 = process_channel_to_freq (opts, state, channel2);
+      if (channel1 != channel2)
+        freq2 = process_channel_to_freq (opts, state, channel2);
 
       cc_scc_freq_stash(state, freq1);
       cc_scc_freq_stash(state, freq2);
