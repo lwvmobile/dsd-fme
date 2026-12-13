@@ -1410,6 +1410,8 @@ void read_sdrtrunk_json_format (dsd_opts * opts, dsd_state * state)
   int rc4_db = 256;
   int rc4_mod = 13;
 
+  uint8_t ysf_callsigns = 0; //for YSF, etc, where tgt and src are callsigns
+
   time_t event_time = time(NULL);
 
   //for event history items
@@ -1502,6 +1504,18 @@ void read_sdrtrunk_json_format (dsd_opts * opts, dsd_state * state)
 
         state->synctype = 0;
         state->lastsynctype = 0;
+      }
+
+      if (strncmp ("YSF", str_buffer, 3) == 0)
+      {
+        //treat as group call
+        gi = 0;
+
+        //treat src and tgt as string for callsigns and not numerical values
+        ysf_callsigns = 1;
+
+        state->synctype = 30;
+        state->lastsynctype = 30;
       }
 
       if (strncmp ("APCO25-PHASE2", str_buffer, 13) == 0)
@@ -1619,8 +1633,26 @@ void read_sdrtrunk_json_format (dsd_opts * opts, dsd_state * state)
     {
       str_buffer = strtok(NULL, " : \""); //next value after any : "" string
 
+      //YSF Uses the call_type field to denote Full Rate or Half Rate voice
+      if (strncmp ("IMBE", str_buffer, 4) == 0)
+      {
+        //set IMBE (7200) protocol here
+        protocol = 1;
+      }
+      else if (strncmp ("AMBE+2", str_buffer, 6) == 0)
+      {
+        //set AMBE+2 protocol here
+        protocol = 2;
+
+        //NOTE: YSF AMBE+2 modes have not been tested from .mbe format,
+        //due to how they can be delivered OTA on V/D (extended) with
+        //the first x bits in triplicate, it is still unknown if SDRTrunk
+        //re-encodes and interleaves those back into a compatible format,
+        //or if a new decoder needs to be added here to handle that mode.
+      }
+
       //set gi value based on this
-      if (strncmp ("GROUP", str_buffer, 5) == 0)
+      else if (strncmp ("GROUP", str_buffer, 5) == 0)
         gi = 0;
       else gi = 1;
 
@@ -1806,10 +1838,23 @@ void read_sdrtrunk_json_format (dsd_opts * opts, dsd_state * state)
 
       target = strtol (str_buffer, NULL, 10);
 
-      state->lasttg = target;
+      if (ysf_callsigns)
+      {
+        //this field should only be up to 10 chars OTA
+        int ylen =  strlen(str_buffer);
+        if (ylen > 10)
+          ylen = 10;
+        memset(state->ysf_tgt, 0, sizeof(state->ysf_tgt));
+        strncpy(state->ysf_tgt, str_buffer, ylen);
+        state->ysf_tgt[10] = '\0';
+      }
+      else state->lasttg = target;
 
       //debug set value
       // fprintf (stderr, " Target: %d;", target);
+
+      //debug callsign copy
+      // fprintf (stderr, "\n STRLEN: %d; TGT: %s ", strlen(str_buffer), state->ysf_tgt);
 
       //debug print current str_buffer
       fprintf (stderr, "\n To: %s", str_buffer);
@@ -1822,10 +1867,23 @@ void read_sdrtrunk_json_format (dsd_opts * opts, dsd_state * state)
 
       source = strtol (str_buffer, NULL, 10);
 
-      state->lastsrc = source;
+      if (ysf_callsigns)
+      {
+        //this field should only be up to 10 chars OTA
+        int ylen =  strlen(str_buffer);
+        if (ylen > 10)
+          ylen = 10;
+        memset(state->ysf_src, 0, sizeof(state->ysf_src));
+        strncpy(state->ysf_src, str_buffer, ylen);
+        state->ysf_src[10] = '\0';
+      }
+      else state->lastsrc = source;
 
       //debug set value
       // fprintf (stderr, " Source: %d;", source);
+
+      //debug callsign copy
+      // fprintf (stderr, "\n LEN: %d; SRC: %s ", strlen(str_buffer), state->ysf_src);
 
       //debug print current str_buffer
       fprintf (stderr, "\n From: %s", str_buffer);
