@@ -481,26 +481,17 @@ void process_4V (dsd_opts * opts, dsd_state * state)
 		fprintf (stderr, "\n");
 	}
 
-	//unsure of the best location for these counter resets
-	if (state->voice_counter[0] >= 18)
-		state->voice_counter[0] = 0;
-
-	if (state->voice_counter[1] >= 18)
-		state->voice_counter[1] = 0;
-
 	processMbeFrame (opts, state, NULL, ambe_fr1, NULL);
 	if(state->currentslot == 0)
 	{
 		memcpy(state->f_l4[0], state->audio_out_temp_buf, sizeof(state->audio_out_temp_buf));
-		// memcpy(state->s_l4[0], state->s_l, sizeof(state->s_l));
-		memcpy(state->s_l4[(state->voice_counter[0]++)%18], state->s_l, sizeof(state->s_l));
+		memcpy(state->s_l4[0], state->s_l, sizeof(state->s_l));
 		memcpy(state->s_l4u[0], state->s_lu, sizeof(state->s_lu));
 	}
 	else
 	{
 		memcpy(state->f_r4[0], state->audio_out_temp_bufR, sizeof(state->audio_out_temp_bufR));
-		// memcpy(state->s_r4[0], state->s_r, sizeof(state->s_r));
-		memcpy(state->s_r4[(state->voice_counter[1]++)%18], state->s_r, sizeof(state->s_r));
+		memcpy(state->s_r4[0], state->s_r, sizeof(state->s_r));
 		memcpy(state->s_r4u[0], state->s_ru, sizeof(state->s_ru));
 	}
 
@@ -508,15 +499,13 @@ void process_4V (dsd_opts * opts, dsd_state * state)
 	if(state->currentslot == 0)
 	{
 		memcpy(state->f_l4[1], state->audio_out_temp_buf, sizeof(state->audio_out_temp_buf));
-		// memcpy(state->s_l4[1], state->s_l, sizeof(state->s_l));
-		memcpy(state->s_l4[(state->voice_counter[0]++)%18], state->s_l, sizeof(state->s_l));
+		memcpy(state->s_l4[1], state->s_l, sizeof(state->s_l));
 		memcpy(state->s_l4u[1], state->s_lu, sizeof(state->s_lu));
 	}
 	else
 	{
 		memcpy(state->f_r4[1], state->audio_out_temp_bufR, sizeof(state->audio_out_temp_bufR));
-		// memcpy(state->s_r4[1], state->s_r, sizeof(state->s_r));
-		memcpy(state->s_r4[(state->voice_counter[1]++)%18], state->s_r, sizeof(state->s_r));
+		memcpy(state->s_r4[1], state->s_r, sizeof(state->s_r));
 		memcpy(state->s_r4u[1], state->s_ru, sizeof(state->s_ru));
 	}
 
@@ -524,15 +513,13 @@ void process_4V (dsd_opts * opts, dsd_state * state)
 	if(state->currentslot == 0)
 	{
 		memcpy(state->f_l4[2], state->audio_out_temp_buf, sizeof(state->audio_out_temp_buf));
-		// memcpy(state->s_l4[2], state->s_l, sizeof(state->s_l));
-		memcpy(state->s_l4[(state->voice_counter[0]++)%18], state->s_l, sizeof(state->s_l));
+		memcpy(state->s_l4[2], state->s_l, sizeof(state->s_l));
 		memcpy(state->s_l4u[2], state->s_lu, sizeof(state->s_lu));
 	}
 	else
 	{
 		memcpy(state->f_r4[2], state->audio_out_temp_bufR, sizeof(state->audio_out_temp_bufR));
-		// memcpy(state->s_r4[2], state->s_r, sizeof(state->s_r));
-		memcpy(state->s_r4[(state->voice_counter[1]++)%18], state->s_r, sizeof(state->s_r));
+		memcpy(state->s_r4[2], state->s_r, sizeof(state->s_r));
 		memcpy(state->s_r4u[2], state->s_ru, sizeof(state->s_ru));
 	}
 
@@ -540,15 +527,13 @@ void process_4V (dsd_opts * opts, dsd_state * state)
 	if(state->currentslot == 0)
 	{
 		memcpy(state->f_l4[3], state->audio_out_temp_buf, sizeof(state->audio_out_temp_buf));
-		// memcpy(state->s_l4[3], state->s_l, sizeof(state->s_l));
-		memcpy(state->s_l4[(state->voice_counter[0]++)%18], state->s_l, sizeof(state->s_l));
+		memcpy(state->s_l4[3], state->s_l, sizeof(state->s_l));
 		memcpy(state->s_l4u[3], state->s_lu, sizeof(state->s_lu));
 	}
 	else
 	{
 		memcpy(state->f_r4[3], state->audio_out_temp_bufR, sizeof(state->audio_out_temp_bufR));
-		// memcpy(state->s_r4[3], state->s_r, sizeof(state->s_r));
-		memcpy(state->s_r4[(state->voice_counter[1]++)%18], state->s_r, sizeof(state->s_r));
+		memcpy(state->s_r4[3], state->s_r, sizeof(state->s_r));
 		memcpy(state->s_r4u[3], state->s_ru, sizeof(state->s_ru));
 	}
 
@@ -831,26 +816,17 @@ void process_2V (dsd_opts * opts, dsd_state * state)
 		fprintf (stderr, "\n");
 	}
 
-	//unsure of the best location for these counter resets
-	if (state->voice_counter[0] >= 18)
-		state->voice_counter[0] = 0;
-
-	if (state->voice_counter[1] >= 18)
-		state->voice_counter[1] = 0;
-
 	processMbeFrame (opts, state, NULL, ambe_fr1, NULL);
 	if(state->currentslot == 0)
 	{
 		memcpy(state->f_l4[0], state->audio_out_temp_buf, sizeof(state->audio_out_temp_buf));
-		// memcpy(state->s_l4[0], state->s_l, sizeof(state->s_l));
-		memcpy(state->s_l4[(state->voice_counter[0]++)%18], state->s_l, sizeof(state->s_l));
+		memcpy(state->s_l4[0], state->s_l, sizeof(state->s_l));
 		memcpy(state->s_l4u[0], state->s_lu, sizeof(state->s_lu));
 	}
 	else
 	{
 		memcpy(state->f_r4[0], state->audio_out_temp_bufR, sizeof(state->audio_out_temp_bufR));
-		// memcpy(state->s_r4[0], state->s_r, sizeof(state->s_r));
-		memcpy(state->s_r4[(state->voice_counter[1]++)%18], state->s_r, sizeof(state->s_r));
+		memcpy(state->s_r4[0], state->s_r, sizeof(state->s_r));
 		memcpy(state->s_r4u[0], state->s_ru, sizeof(state->s_ru));
 	}
 
@@ -858,19 +834,29 @@ void process_2V (dsd_opts * opts, dsd_state * state)
 	if(state->currentslot == 0)
 	{
 		memcpy(state->f_l4[1], state->audio_out_temp_buf, sizeof(state->audio_out_temp_buf));
-		// memcpy(state->s_l4[1], state->s_l, sizeof(state->s_l));
-		memcpy(state->s_l4[(state->voice_counter[0]++)%18], state->s_l, sizeof(state->s_l));
+		memcpy(state->s_l4[1], state->s_l, sizeof(state->s_l));
 		memcpy(state->s_l4u[1], state->s_lu, sizeof(state->s_lu));
 
 	}
 	else
 	{
 		memcpy(state->f_r4[1], state->audio_out_temp_bufR, sizeof(state->audio_out_temp_bufR));
-		// memcpy(state->s_r4[1], state->s_r, sizeof(state->s_r));
-		memcpy(state->s_r4[(state->voice_counter[1]++)%18], state->s_r, sizeof(state->s_r));
+		memcpy(state->s_r4[1], state->s_r, sizeof(state->s_r));
 		memcpy(state->s_r4u[1], state->s_ru, sizeof(state->s_ru));
 	}
-	// if (state->currentslot == 0) state->voice_counter[0] = 0; if (state->currentslot == 1) state->voice_counter[1] = 0;
+	
+  //clear 2,3
+  if(state->currentslot == 0)
+  {
+    memset(state->s_l4[2], 0, sizeof(state->s_l4[2]));
+    memset(state->s_l4[3], 0, sizeof(state->s_l4[3]));
+  }
+  else
+  {
+    memset(state->s_r4[2], 0, sizeof(state->s_r4[2]));
+    memset(state->s_r4[3], 0, sizeof(state->s_r4[3]));
+  }
+
 	process_ESS(opts, state);
 
 	//reset drop bytes after a 2V
@@ -995,18 +981,14 @@ void process_P2_DUID (dsd_opts * opts, dsd_state * state)
 			opts->p25_is_tuned = 0;
 			state->p25_vc_freq[0] = state->p25_vc_freq[1] = 0;
 			memset (state->active_channel, 0, sizeof (state->active_channel)); //zero out here? I think this will be fine
-			//clear out stale voice samples left in the buffer and reset counter value
-			state->voice_counter[0] = 0;
-			state->voice_counter[1] = 0;
+			//clear out stale voice samples left in the buffer
 			memset(state->s_l4, 0, sizeof(state->s_l4));
 			memset(state->s_r4, 0, sizeof(state->s_r4));
 		}
 		else if (duid_decoded == 13 && ((time(NULL) - state->last_active_time) > 2) && opts->p25_is_tuned == 0) //should we use && opts->p25_is_tuned == 1?
 		{
 			memset (state->active_channel, 0, sizeof (state->active_channel)); //zero out here? I think this will be fine
-			//clear out stale voice samples left in the buffer and reset counter value
-			state->voice_counter[0] = 0;
-			state->voice_counter[1] = 0;
+			//clear out stale voice samples left in the buffer
 			memset(state->s_l4, 0, sizeof(state->s_l4));
 			memset(state->s_r4, 0, sizeof(state->s_r4));
 		}
@@ -1095,8 +1077,6 @@ void process_P2_DUID (dsd_opts * opts, dsd_state * state)
 			state->p2_is_lcch = 0;
 			state->fourv_counter[0] = 0;
 			state->fourv_counter[1] = 0;
-			state->voice_counter[0] = 0;
-  		state->voice_counter[1] = 0;
 
 			goto END;
 		}
@@ -1121,49 +1101,24 @@ void process_P2_DUID (dsd_opts * opts, dsd_state * state)
 		// opts->slot1_on = 1;
 		// opts->slot2_on = 1;
 
-		//NOTE: Could be an issue if MAC_SIGNAL onn LCH 1 and voice in LCH 0? It might Stutter?
-		if (sacch == 0 && ts_counter & 1 && opts->floating_point == 1 && opts->pulse_digi_rate_out == 8000)
-				playSynthesizedVoiceFS4 (opts, state);
-
-		// if (sacch == 0 && ts_counter & 1 && opts->floating_point == 0 && opts->pulse_digi_rate_out == 8000)
-		// 		playSynthesizedVoiceSS4 (opts, state);
-
-		// fprintf (stderr, " VCH0: %d;", state->voice_counter[0]); //debug
-		// fprintf (stderr, " VCH1: %d;", state->voice_counter[1]); //debug
-
-		//this works, but may still have an element of 'dual voice stutter' which was my initial complaint, but shouldn't 'lag' during trunking operations (hopefully)
-		if ( (state->voice_counter[0] >= 18 || state->voice_counter[1] >= 18 ) && opts->floating_point == 0 && opts->pulse_digi_rate_out == 8000 && ts_counter & 1)
-		{
-			//debug test, see what each counter is at during playback on dual voice
-			// fprintf (stderr, " VC1: %02d; VC2: %02d;", state->voice_counter[0], state->voice_counter[1] );
-
-			playSynthesizedVoiceSS18 (opts, state);
-			state->voice_counter[0] = 0; //reset
-			state->voice_counter[1] = 0; //reset
-		}
-
-		//debug: fix burst indicator for ncurses if marginal signal
-		// if (voice)
-		// {
-		// 	if (state->currentslot == 0) state->dmrburstL = 21;
-		// 	else state->dmrburstR = 21;
-		// }
+    //New 2V (has push for 2,3 to 0,1 and also doesn't play if no audio present, SACCH safe)
+    if (opts->floating_point == 0 && opts->pulse_digi_rate_out == 8000 && ts_counter & 1)
+    {
+      playSynthesizedVoiceSS2(opts, state);
+      playSynthesizedVoiceSS2(opts, state);
+    }
 
 		//flip slots after each TS processed
 		if (state->currentslot == 0)
-		{
 			state->currentslot = 1;
-		}
-		else
-		{
-			state->currentslot = 0;
-		}
+		else state->currentslot = 0;
 
 		//reset voice after each compliment of 2 slots
 		if (ts_counter & 1)
 			voice = 0;
 
   }
+
 	END:
 	voice = 0; //reset before exit
 

@@ -11,9 +11,7 @@
 void processTSBK(dsd_opts * opts, dsd_state * state)
 {
 
-  //p25p2 18v reset counters and buffers
-  state->voice_counter[0] = 0; //reset
-  state->voice_counter[1] = 0; //reset
+  //p25p2 18v reset audio buffers
   memset (state->s_l4, 0, sizeof(state->s_l4));
   memset (state->s_r4, 0, sizeof(state->s_r4));
   opts->slot_preference = 2;

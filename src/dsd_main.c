@@ -400,8 +400,6 @@
    }
    state->fourv_counter[0] = 0;
    state->fourv_counter[1] = 0;
-   state->voice_counter[0] = 0;
-   state->voice_counter[1] = 0;
  
    //values displayed in ncurses terminal
    // state->p25_vc_freq[0] = 0;
@@ -1034,8 +1032,6 @@
    }
    state->fourv_counter[0] = 0;
    state->fourv_counter[1] = 0;
-   state->voice_counter[0] = 0;
-   state->voice_counter[1] = 0;
  
    state->K = 0;
    state->R = 0;

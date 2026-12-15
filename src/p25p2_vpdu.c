@@ -2059,7 +2059,7 @@ void process_MAC_VPDU(dsd_opts * opts, dsd_state * state, int type, unsigned lon
         state->p25_chan_tdma[iden] = 0; //set as old values for now
 
         fprintf (stderr, "\n Identifier Update VHF/UHF\n");
-        fprintf (stderr, " Iden: %d; Base Frequency: %ld Hz; Bandwidth: %d Hz; Spacing: %d Hz; Offset: %+d Hz; FDMA;", iden, state->p25_base_freq[iden] * 5, bw, spacing, off);
+        fprintf (stderr, " Iden: %d; Base Frequency: %ld Hz; Bandwidth: %d Hz; Spacing: %d Hz; TX Offset: %+d Hz; FDMA;", iden, state->p25_base_freq[iden] * 5, bw, spacing, off);
       }
       else fprintf (stderr, "\n Identifier Update VHF/UHF (Custom Bandplan Bypass)");
 		}
@@ -2091,7 +2091,7 @@ void process_MAC_VPDU(dsd_opts * opts, dsd_state * state, int type, unsigned lon
         state->p25_trans_off[iden] = offset;
 
         fprintf (stderr, "\n Identifier Update for FDMA - (8.3.1.23)\n");
-        fprintf (stderr, " Iden: %d; Base Frequency: %ld Hz; Bandwidth: %d Hz; Spacing: %d Hz; Offset: %+d Hz; FDMA;", iden, state->p25_base_freq[iden] * 5, bw * 125, spacing, offset);
+        fprintf (stderr, " Iden: %d; Base Frequency: %ld Hz; Bandwidth: %d Hz; Spacing: %d Hz; TX Offset: %+d Hz; FDMA;", iden, state->p25_base_freq[iden] * 5, bw * 125, spacing, offset);
       }
       else fprintf (stderr, "\n Identifier Update for FDMA - (8.3.1.23) (Custom Bandplan Bypass)");
 		}
@@ -2121,7 +2121,7 @@ void process_MAC_VPDU(dsd_opts * opts, dsd_state * state, int type, unsigned lon
         state->p25_trans_off[iden] = offset;
 
         fprintf (stderr, "\n Identifier Update for TDMA - Abbreviated\n");
-        fprintf (stderr, " Iden: %d; Base Frequency: %ld Hz; Spacing: %d Hz; Offset: %+d Hz; TDMA;", iden, state->p25_base_freq[iden] * 5, spacing, offset);
+        fprintf (stderr, " Iden: %d; Base Frequency: %ld Hz; Spacing: %d Hz; TX Offset: %+d Hz; TDMA;", iden, state->p25_base_freq[iden] * 5, spacing, offset);
       }
       else fprintf (stderr, "\n Identifier Update for TDMA - Abbreviated (Custom Bandplan Bypass)");
 		}
@@ -2152,7 +2152,7 @@ void process_MAC_VPDU(dsd_opts * opts, dsd_state * state, int type, unsigned lon
         state->p25_trans_off[iden] = off;
 
         fprintf (stderr, "\n Identifier Update for TDMA - Extended\n");
-        fprintf (stderr, " Iden: %d; Base Frequency: %ld Hz; Spacing: %d Hz; Offset: %+d Hz; TDMA;", iden, state->p25_base_freq[iden] * 5, state->p25_chan_spac[iden] * 125,  off);
+        fprintf (stderr, " Iden: %d; Base Frequency: %ld Hz; Spacing: %d Hz; TX Offset: %+d Hz; TDMA;", iden, state->p25_base_freq[iden] * 5, state->p25_chan_spac[iden] * 125,  off);
         fprintf (stderr, " WACN: %05X; SYSID: %03X;", lwacn, lsysid);
       }
       else fprintf (stderr, "\n Identifier Update for TDMA - Extended (Custom Bandplan Bypass)");

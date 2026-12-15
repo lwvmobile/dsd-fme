@@ -818,7 +818,6 @@ typedef struct
   int p2_vch_chan_num; //vch channel number (0 or 1, not the 0-11 TS)
   int ess_b[2][96]; //external storage for ESS_B fragments
   int fourv_counter[2]; //external reference counter for ESS_B fragment collection
-  int voice_counter[2]; //external reference counter for 18V x 2 P25p2 Superframe
   int p2_is_lcch; //flag to tell us when a frame is lcch and not sacch
 
   //iden freq storage for frequency calculations
@@ -1162,18 +1161,16 @@ void playSynthesizedVoiceR (dsd_opts * opts, dsd_state * state);  //short mono o
 //new float stuff
 void playSynthesizedVoiceFS (dsd_opts * opts, dsd_state * state);  //float stereo mix
 void playSynthesizedVoiceFS3 (dsd_opts * opts, dsd_state * state); //float stereo mix 3v2 DMR
-void playSynthesizedVoiceFS4 (dsd_opts * opts, dsd_state * state); //float stereo mix 4v2 P25p2
 void playSynthesizedVoiceFM (dsd_opts * opts, dsd_state * state);  //float mono
 void agf (dsd_opts * opts, dsd_state * state, float samp[160], int slot); //float gain control
 void agsm (dsd_opts * opts, dsd_state * state, short * input, int len); //short gain control for analog things
 void analog_gain (dsd_opts * opts, dsd_state * state, short * input, int len); //manual gain handling for analong things
 //new short stuff
-void playSynthesizedVoiceMS (dsd_opts * opts, dsd_state * state);    //short mono mix
-void playSynthesizedVoiceMSR (dsd_opts * opts, dsd_state * state);   //short mono mix R (needed for OSS 48k input/output)
+void playSynthesizedVoiceMS (dsd_opts * opts, dsd_state * state);   //short mono mix
+void playSynthesizedVoiceMSR (dsd_opts * opts, dsd_state * state);  //short mono mix R (needed for OSS 48k input/output)
 void playSynthesizedVoiceSS (dsd_opts * opts, dsd_state * state);   //short stereo mix
+void playSynthesizedVoiceSS2 (dsd_opts * opts, dsd_state * state);  //short stereo mix 2v2 P25p2
 void playSynthesizedVoiceSS3 (dsd_opts * opts, dsd_state * state);  //short stereo mix 3v2 DMR
-void playSynthesizedVoiceSS4 (dsd_opts * opts, dsd_state * state);  //short stereo mix 4v2 P25p2
-void playSynthesizedVoiceSS18 (dsd_opts * opts, dsd_state * state); //short stereo mix 18V Superframe
 void upsampleS (short invalue, short prev, short outbuf[6]); //upsample 8k to 48k short
 //
 void openAudioOutDevice (dsd_opts * opts, int speed);

@@ -122,7 +122,6 @@ void process_SACCH_MAC_PDU (dsd_opts * opts, dsd_state * state, int payload[180]
 		{
 			//reset fourv_counter and dropbyte on PTT
 			state->fourv_counter[0] = 0;
-			state->voice_counter[0] = 0;
 			state->dropL = 256;
 
 			state->dmrburstL = 20;
@@ -192,7 +191,6 @@ void process_SACCH_MAC_PDU (dsd_opts * opts, dsd_state * state, int payload[180]
 		{
 			//reset fourv_counter and dropbyte on PTT
 			state->fourv_counter[1] = 0;
-			state->voice_counter[1] = 0;
 			state->dropR = 256;
 			state->payload_algidR = 0; //zero this out as well
 
@@ -293,7 +291,6 @@ void process_SACCH_MAC_PDU (dsd_opts * opts, dsd_state * state, int payload[180]
 		{
 
 			state->fourv_counter[0] = 0;
-			state->voice_counter[0] = 0;
 			state->dropL = 256;
 			state->dmrburstL = 23;
 			state->payload_algid = 0;
@@ -337,7 +334,6 @@ void process_SACCH_MAC_PDU (dsd_opts * opts, dsd_state * state, int payload[180]
 		{
 
 			state->fourv_counter[1] = 0;
-			state->voice_counter[1] = 0;
 			state->dropR = 256;
 			state->dmrburstR = 23;
 			state->payload_algidR = 0;
@@ -611,7 +607,6 @@ void process_FACCH_MAC_PDU (dsd_opts * opts, dsd_state * state, int payload[156]
 		{
 			//reset fourv_counter and dropbyte on PTT
 			state->fourv_counter[0] = 0;
-			state->voice_counter[0] = 0;
 			state->dropL = 256;
 
 			state->dmrburstL = 20;
@@ -672,7 +667,6 @@ void process_FACCH_MAC_PDU (dsd_opts * opts, dsd_state * state, int payload[156]
 		{
 			//reset fourv_counter and dropbyte on PTT
 			state->fourv_counter[1] = 0;
-			state->voice_counter[1] = 0;
 			state->dropR = 256;
 
 			state->dmrburstR = 20;
@@ -770,7 +764,6 @@ void process_FACCH_MAC_PDU (dsd_opts * opts, dsd_state * state, int payload[156]
 		{
 
 			state->fourv_counter[0] = 0;
-			state->voice_counter[0] = 0;
 			state->dropL = 256;
 			state->dmrburstL = 23;
 			state->payload_algid = 0; //zero this out as well
@@ -814,7 +807,6 @@ void process_FACCH_MAC_PDU (dsd_opts * opts, dsd_state * state, int payload[156]
 		{
 
 			state->fourv_counter[1] = 0;
-			state->voice_counter[1] = 0;
 			state->dropR = 256;
 			state->dmrburstR = 23;
 			state->payload_algidR = 0; //zero this out as well
@@ -932,7 +924,6 @@ void process_FACCH_MAC_PDU (dsd_opts * opts, dsd_state * state, int payload[156]
 			state->payload_keyid = 0;
 			state->dmrburstL = 24;
 			state->fourv_counter[0] = 0;
-			state->voice_counter[0] = 0;
 			state->lastsrc = 0;
 			state->lasttg = 0;
 
@@ -943,7 +934,6 @@ void process_FACCH_MAC_PDU (dsd_opts * opts, dsd_state * state, int payload[156]
 			state->payload_keyidR = 0;
 			state->dmrburstR = 24;
 			state->fourv_counter[1] = 0;
-			state->voice_counter[1] = 0;
 			state->lastsrcR = 0;
 			state->lasttgR = 0;
 

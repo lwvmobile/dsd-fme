@@ -550,7 +550,7 @@ void p25_lcw (dsd_opts * opts, dsd_state * state, uint8_t LCW_bits[], uint8_t ir
         // int offset = off * sign * 250000; //This one?
         state->p25_trans_off[iden] = offset;
 
-        fprintf (stderr, " Identifier Update LCCIU; Iden: %d; Base Frequency: %d Hz; Bandwidth: %d Hz; Spacing: %d Hz; Offset: %+d Hz; FDMA", iden, base*5, bw*125, spacing, offset);
+        fprintf (stderr, " Identifier Update LCCIU; Iden: %d; Base Frequency: %d Hz; Bandwidth: %d Hz; Spacing: %d Hz; TX Offset: %+d Hz; FDMA", iden, base*5, bw*125, spacing, offset);
 
         state->p25_chan_type[iden] = 1; //set as old values for now
         state->p25_chan_tdma[iden] = 0; //set as old values for now
@@ -590,7 +590,7 @@ void p25_lcw (dsd_opts * opts, dsd_state * state, uint8_t LCW_bits[], uint8_t ir
           bw = 12500;
         else bw = 0; //unknown reserved value
 
-        fprintf (stderr, " Identifier Update VU; Iden: %d; Base Frequency: %d Hz; Bandwidth: %d Hz; Spacing: %d Hz; Offset: %+d Hz; FDMA", iden, base*5, bw, spacing, offset);
+        fprintf (stderr, " Identifier Update VU; Iden: %d; Base Frequency: %d Hz; Bandwidth: %d Hz; Spacing: %d Hz; TX Offset: %+d Hz; FDMA", iden, base*5, bw, spacing, offset);
 
         state->p25_chan_type[iden] = 1; //set as old values for now
         state->p25_chan_tdma[iden] = 0; //set as old values for now

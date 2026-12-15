@@ -1803,319 +1803,6 @@ void playSynthesizedVoiceSS4 (dsd_opts * opts, dsd_state * state)
 
 }
 
-//short stereo mix 18v superframe
-void playSynthesizedVoiceSS18 (dsd_opts * opts, dsd_state * state)
-{
-
-  //NOTE: This will run once every superframe during a sacch field
-  //exact implementation to be determined
-
-  int i, j;
-  uint8_t encL, encR;
-
-  short stereo_sf[18][320]; //8k 2-channel stereo interleave mix for full superframe
-  // memset (stereo_sf, 1, 18*sizeof(short)); //I don't think 18*sizeof(short) was large enough, should probably be 18*320*sizeof(short)
-  memset (stereo_sf, 0, sizeof(stereo_sf));
-
-  short empty[320];
-  memset (empty, 0, sizeof(empty));
-
-  //p25p2 enc checkdown for whether or not to fill the stereo sample or not for playback or writing
-  encL = encR = 1;
-  if (state->payload_algid == 0 || state->payload_algid == 0x80)
-    encL = 0;
-  if (state->payload_algidR == 0 || state->payload_algidR == 0x80)
-    encR = 0;
-
-  //checkdown to see if we can lift the 'mute' if a key is available
-  if (encL)
-  {
-    //RC4 or DES
-    if (state->payload_algid == 0xAA || state->payload_algid == 0x81)
-    {
-      if (state->R != 0)
-      {
-        encL = 0;
-      }
-    }
-
-    //AES
-    if (state->payload_algid == 0x84 || state->payload_algid == 0x89)
-    {
-      if (state->aes_key_loaded[0] == 1)
-      {
-        encL = 0;
-      }
-    }
-
-  }
-
-  if (encR)
-  {
-    //RC4 or DES
-    if (state->payload_algidR == 0xAA || state->payload_algidR == 0x81)
-    {
-      if (state->RR != 0)
-      {
-        encR = 0;
-      }
-    }
-
-    //AES
-    if (state->payload_algidR == 0x84 || state->payload_algidR == 0x89)
-    {
-      if (state->aes_key_loaded[1] == 1)
-      {
-        encR = 0;
-      }
-    }
-
-  }
-
-  //debug, unmute both slots
-  // encL = 0;
-  // encR = 0;
-
-  //WIP: Mute if on B list (or not W list)
-  char modeL[8];
-  sprintf (modeL, "%s", "");
-  char modeR[8];
-  sprintf (modeR, "%s", "");
-
-  int TGL = state->lasttg;
-  int TGR = state->lasttgR;
-
-  //if we are using allow/whitelist mode, then write 'B' to mode for block
-  //comparison below will look for an 'A' to write to mode if it is allowed
-  if (opts->trunk_use_allow_list == 1)
-  {
-    sprintf (modeL, "%s", "B");
-    sprintf (modeR, "%s", "B");
-
-  }
-
-  for (i = 0; i < state->group_tally; i++)
-  {
-    if (state->group_array[i].groupNumber == TGL)
-    {
-      strcpy (modeL, state->group_array[i].groupMode);
-      // break; //need to keep going to check other potential slot group
-    }
-    if (state->group_array[i].groupNumber == TGR)
-    {
-      strcpy (modeR, state->group_array[i].groupMode);
-      // break; //need to keep going to check other potential slot group
-    }
-  }
-
-  //flag either left or right as 'enc' to mute if B
-  if (strcmp(modeL, "B") == 0) encL = 1;
-  if (strcmp(modeR, "B") == 0) encR = 1;
-
-  //check to see if we need to enable slot and toggle slot preference here
-  //this method will always favor slot 2 (this is a patch anyways, so....meh)
-  // if (strcmp(modeL, "A") == 0)
-  // {
-  //   opts->slot1_on = 1;
-  //   opts->slot_preference = 0;
-  // }
-  // if (strcmp(modeR, "A") == 0)
-  // {
-  //   opts->slot2_on = 1;
-  //   opts->slot_preference = 1;
-  // }
-
-  //check to see if we need to enable slot and toggle slot preference here
-  //if both groups allowed, then give no preference to either one (not sure this is needed now)
-  // if ( (strcmp(modeL, "A") == 0) && (strcmp(modeR, "A") == 0) )
-  // {
-  //   opts->slot1_on = 1;
-  //   opts->slot2_on = 1;
-  //   opts->slot_preference = 2;
-  // }
-  // else if (strcmp(modeL, "A") == 0)
-  // {
-  //   opts->slot1_on = 1;
-  //   opts->slot_preference = 0;
-  // }
-  // else if (strcmp(modeR, "A") == 0)
-  // {
-  //   opts->slot2_on = 1;
-  //   opts->slot_preference = 1;
-  // }
-  // else //if any other condition, then give no preference to either one
-  // {
-  //   opts->slot1_on = 1;
-  //   opts->slot2_on = 1;
-  //   opts->slot_preference = 2;
-  // }
-
-  //if TG Hold in place, mute anything but that TG #132
-  if (state->tg_hold != 0 && state->tg_hold != TGL)
-    encL = 1;
-  if (state->tg_hold != 0 && state->tg_hold != TGR)
-    encR = 1;
-
-  //likewise, override and unmute if TG hold matches TG (and turn on slot and set preference)
-  if (state->tg_hold != 0 && state->tg_hold == TGL)
-  {
-    encL = 0;
-    opts->slot1_on = 1;
-    opts->slot_preference = 0;
-  }
-  else if (state->tg_hold != 0 && state->tg_hold == TGR)
-  {
-    encR = 0;
-    opts->slot2_on = 1;
-    opts->slot_preference = 1;
-  }
-  else //otherwise, reset slot preference to either or (both slots enabled)
-  {
-    opts->slot_preference = 2;
-  }
-
-  //run hpf_d filter, if enabled
-  if (opts->use_hpf_d == 1)
-  {
-    for (j = 0; j < 18; j++)
-    {
-      hpf_dL(state, state->s_l4[j], 160);
-      hpf_dR(state, state->s_r4[j], 160);
-    }
-  }
-
-  //convert the left or right channel to both channels if single voice under certain conditions, if defined to do so
-  #define P2_STEREO_OUTPUT
-
-  #ifdef P2_STEREO_OUTPUT
-  if (encL) memset (state->s_l4, 0, sizeof(state->s_l4));
-  if (encR) memset (state->s_r4, 0, sizeof(state->s_r4));
-  //this is for playing single voice over both channels, or when to keep them seperated
-  if (opts->slot1_on == 0 && opts->slot2_on == 1 && encR == 0) //slot 1 is hard off and slot 2 is on
-    memcpy (state->s_l4, state->s_r4, sizeof(state->s_l4)); //copy right to left
-  else if (opts->slot1_on == 1 && opts->slot2_on == 0 && encL == 0) //slot 2 is hard off and slot 1 is on
-    memcpy (state->s_r4, state->s_l4, sizeof(state->s_r4)); //copy left to right
-  else if (opts->slot_preference == 0 && state->dmrburstL == 21 && encL == 0) //slot 1 is preferred, and voice in slot 1
-    memcpy (state->s_r4, state->s_l4, sizeof(state->s_r4)); //copy left to right
-  else if (opts->slot_preference == 1 && state->dmrburstR == 21 && encR == 0) //slot 2 is preferred, and voice in slot 2
-    memcpy (state->s_l4, state->s_r4, sizeof(state->s_l4)); //copy right to left
-  else if (state->dmrburstL == 21 && state->dmrburstR != 21 && encL == 0) //voice in left, no voice in right
-    memcpy (state->s_r4, state->s_l4, sizeof(state->s_r4)); //copy left to right
-  else if (state->dmrburstR == 21 && state->dmrburstL != 21 && encR == 0) //voice in right, no voice in left
-    memcpy (state->s_l4, state->s_r4, sizeof(state->s_l4)); //copy right to left
-  //else if voice in both, and both slots on, and no preference on slot, then regular stereo interleave (left and right channels)
-
-  //if both slots are the same now, then let's decimate the audio to keep the audio level consistent
-  // if (memcmp (state->s_l4, state->s_r4, sizeof(state->s_l4)) == 0)
-  // {
-  //   for (j = 0; j < 18; j++)
-  //   {
-  //     for (i = 0; i < 160; i++)
-  //     {
-  //       state->s_l4[j][i] *= 0.85;
-  //       state->s_r4[j][i] *= 0.85;
-  //     }
-  //   }
-  // }
-
-  #endif
-
-  //check this last
-  if (opts->slot1_on == 0 && opts->slot2_on == 0) //both slots are hard off, disable playback
-  {
-    encL = 1;
-    encR = 1;
-  }
-
-  //at this point, if both channels are still flagged as enc, then we can skip all playback/writing functions
-  if (encL && encR)
-    goto SS18_END;
-
-  //interleave left and right channels from the short storage area
-  for (j = 0; j < 18; j++)
-  {
-    for (i = 0; i < 160; i++)
-    {
-      #ifdef P2_STEREO_OUTPUT
-      #else
-      if (!encL)
-      #endif
-        stereo_sf[j][i*2+0] = state->s_l4[j][i];
-      #ifdef P2_STEREO_OUTPUT
-      #else
-      if (!encR)
-      #endif
-        stereo_sf[j][i*2+1] = state->s_r4[j][i];
-    }
-  }
-
-  if (opts->audio_out_type == 0) //Pulse Audio
-  {
-    for (j = 0; j < 18; j++)
-    {
-      if (memcmp(empty, stereo_sf[j], sizeof(empty)) != 0) //may not work as intended because its stereo and one will have something in it most likely
-        pa_simple_write(opts->pulse_digi_dev_out, stereo_sf[j], 320*2, NULL);
-    }
-  }
-
-  if (opts->audio_out_type == 8) //UDP Audio
-  {
-    for (j = 0; j < 18; j++)
-    {
-      if (memcmp(empty, stereo_sf[j], sizeof(empty)) != 0) //may not work as intended because its stereo and one will have something in it most likely
-        udp_socket_blaster (opts, state, 320*2, stereo_sf[j]);
-    }
-  }
-
-
-  if (opts->audio_out_type == 1 || opts->audio_out_type == 2) //STDOUT or OSS 8k/2channel
-  {
-    for (j = 0; j < 18; j++)
-    {
-      if (memcmp(empty, stereo_sf[j], sizeof(empty)) != 0) //may not work as intended because its stereo and one will have something in it most likely
-        write (opts->audio_out_fd, stereo_sf[j], 320*2);
-    }
-  }
-
-  if (opts->wav_out_f != NULL && opts->static_wav_file == 1)
-  {
-    for (j = 0; j < 18; j++)
-    {
-      if (memcmp(empty, stereo_sf[j], sizeof(empty)) != 0)
-        sf_write_short(opts->wav_out_f, stereo_sf[j], 320);
-    }
-  }
-
-  SS18_END:
-
-  //run cleanup since we pulled stuff from processAudio
-  state->audio_out_idx = 0;
-  state->audio_out_idxR = 0;
-
-  //set float temp buffer to baseline
-  memset (state->s_l4, 0, sizeof(state->s_l4));
-  memset (state->s_r4, 0, sizeof(state->s_r4));
-
-  if (state->audio_out_idx2 >= 800000)
-  {
-    state->audio_out_float_buf_p = state->audio_out_float_buf + 100;
-    state->audio_out_buf_p = state->audio_out_buf + 100;
-    memset (state->audio_out_float_buf, 0, 100 * sizeof (float));
-    memset (state->audio_out_buf, 0, 100 * sizeof (short));
-    state->audio_out_idx2 = 0;
-  }
-
-  if (state->audio_out_idx2R >= 800000)
-  {
-    state->audio_out_float_buf_pR = state->audio_out_float_bufR + 100;
-    state->audio_out_buf_pR = state->audio_out_bufR + 100;
-    memset (state->audio_out_float_bufR, 0, 100 * sizeof (float));
-    memset (state->audio_out_bufR, 0, 100 * sizeof (short));
-    state->audio_out_idx2R = 0;
-  }
-
-}
-
 //largely borrowed from Boatbod OP25 (simplified single tone ID version)
 void soft_tonef (float samp[160], int n, int ID, int AD)
 {
@@ -2422,6 +2109,295 @@ void beeper (dsd_opts * opts, dsd_state * state, int lr, int id, int ad, int len
       write (opts->audio_out_fd, samp_su, 960*2);
     }
 
+  }
+
+}
+
+//short stereo mix 2v2 P25p2 w/ push
+void playSynthesizedVoiceSS2 (dsd_opts * opts, dsd_state * state)
+{
+
+  int i;
+  uint8_t encL, encR;
+  short stereo_samp1[320]; //8k 2-channel stereo interleave mix
+  short stereo_samp2[320]; //8k 2-channel stereo interleave mix
+  short empss[160]; //this is used to see if we want to run HPF on an empty set
+  short empty[320]; //this is used to see if we want to play a single 2v or double 2v or not
+
+  memset (stereo_samp1, 0, sizeof(stereo_samp1));
+  memset (stereo_samp2, 0, sizeof(stereo_samp2));
+
+  memset (empty, 0, sizeof(empty));
+  memset (empss, 0, sizeof(empss));
+
+  //return early if no audio is present in the buffers
+  if (memcmp(state->s_l4[0], empss, sizeof(state->s_l[0])) == 0 &&
+      memcmp(state->s_l4[1], empss, sizeof(state->s_l[1])) == 0 &&
+      memcmp(state->s_r4[0], empss, sizeof(state->s_r[0])) == 0 && 
+      memcmp(state->s_r4[1], empss, sizeof(state->s_r[1])) == 0    )
+  {
+    goto SS2_END;
+  }
+
+  //p25p2 enc checkdown for whether or not to fill the stereo sample or not for playback or writing
+  encL = encR = 1;
+  if (state->payload_algid == 0 || state->payload_algid == 0x80)
+    encL = 0;
+  if (state->payload_algidR == 0 || state->payload_algidR == 0x80)
+    encR = 0;
+
+  //checkdown to see if we can lift the 'mute' if a key is available
+  if (encL)
+  {
+    if (state->payload_algid == 0xAA)
+    {
+      if (state->R != 0)
+      {
+        encL = 0;
+      }
+    }
+    else if (state->payload_algid == 0x81)
+    {
+      if (state->R != 0)
+      {
+        encL = 0;
+      }
+    }
+    else if (state->payload_algid == 0x84 || state->payload_algid == 0x89)
+    {
+      if (state->aes_key_loaded[0] == 1)
+      {
+        encL = 0;
+      }
+    }
+  }
+
+  if (encR)
+  {
+    if (state->payload_algidR == 0xAA)
+    {
+      if (state->RR != 0)
+      {
+        encR = 0;
+      }
+    }
+    else if (state->payload_algidR == 0x81)
+    {
+      if (state->RR != 0)
+      {
+        encR = 0;
+      }
+    }
+    else if (state->payload_algidR == 0x84 || state->payload_algidR == 0x89)
+    {
+      if (state->aes_key_loaded[1] == 1)
+      {
+        encR = 0;
+      }
+    }
+  }
+
+
+  //TODO: add option to bypass enc with a toggle as well
+
+  //CHEAT: Using the slot on/off, use that to set encL or encR back on
+  //as a simple way to turn off voice synthesis in a particular slot
+  //its not really 'disabled', we just aren't playing it
+  if (opts->slot1_on == 0) encL = 1;
+  if (opts->slot2_on == 0) encR = 1;
+
+  //WIP: Mute if on B list (or not W list)
+  char modeL[8];
+  sprintf (modeL, "%s", "");
+  char modeR[8];
+  sprintf (modeR, "%s", "");
+
+  int TGL = state->lasttg;
+  int TGR = state->lasttgR;
+
+  //if we are using allow/whitelist mode, then write 'B' to mode for block
+  //comparison below will look for an 'A' to write to mode if it is allowed
+  if (opts->trunk_use_allow_list == 1)
+  {
+    sprintf (modeL, "%s", "B");
+    sprintf (modeR, "%s", "B");
+  }
+
+  for (i = 0; i < state->group_tally; i++)
+  {
+    if (state->group_array[i].groupNumber == TGL)
+    {
+      strcpy (modeL, state->group_array[i].groupMode);
+      // break; //need to keep going to check other potential slot group
+    }
+    if (state->group_array[i].groupNumber == TGR)
+    {
+      strcpy (modeR, state->group_array[i].groupMode);
+      // break; //need to keep going to check other potential slot group
+    }
+  }
+
+  //flag either left or right as 'enc' to mute if B
+  if (strcmp(modeL, "B") == 0) encL = 1;
+  if (strcmp(modeR, "B") == 0) encR = 1;
+
+  //if TG Hold in place, mute anything but that TG
+  if (state->tg_hold != 0 && state->tg_hold != TGL) encL = 1;
+  if (state->tg_hold != 0 && state->tg_hold != TGR) encR = 1;
+  //likewise, override and unmute if TG hold matches TG
+  if (state->tg_hold != 0 && state->tg_hold == TGL) encL = 0;
+  if (state->tg_hold != 0 && state->tg_hold == TGR) encR = 0;
+
+  //at this point, if both channels are still flagged as enc, then we can skip all playback/writing functions
+  if (encL && encR)
+    goto SS2_END;
+
+  //hpf
+  if (opts->use_hpf_d == 1)
+  {
+    if (memcmp(empss, state->s_l4[0], sizeof(empss)) != 0)
+      hpf_dL(state, state->s_l4[0], 160);
+    if (memcmp(empss, state->s_l4[1], sizeof(empss)) != 0)
+      hpf_dL(state, state->s_l4[1], 160);
+    if (memcmp(empss, state->s_r4[0], sizeof(empss)) != 0)
+      hpf_dR(state, state->s_r4[0], 160);
+    if (memcmp(empss, state->s_r4[1], sizeof(empss)) != 0)
+      hpf_dR(state, state->s_r4[1], 160);
+  }
+
+  //blanket wipe channel audio if still enc at this point (is this needed w/ other checks?)
+  if (encL) memset (state->s_l4, 0, sizeof(state->s_l4));
+  if (encR) memset (state->s_r4, 0, sizeof(state->s_r4));
+
+  //TODO: Test this thoroughly and make adjustments as needed
+  #define P2_STEREO_OUTPUT
+
+  #ifdef P2_STEREO_OUTPUT
+
+  //this is for playing single voice over both channels, or when to keep them seperated
+  if (opts->slot1_on == 0 && opts->slot2_on == 1 && encR == 0) //slot 1 is hard off and slot 2 is on
+  {
+    memcpy (state->s_l4[0], state->s_r4[0], sizeof(state->s_l4[0])); //copy right to left
+    memcpy (state->s_l4[1], state->s_r4[1], sizeof(state->s_l4[1])); //copy right to left
+  }
+
+  else if (opts->slot1_on == 1 && opts->slot2_on == 0 && encL == 0) //slot 2 is hard off and slot 1 is on
+  {
+    memcpy (state->s_r4[0], state->s_l4[0], sizeof(state->s_r4[0])); //copy left to right
+    memcpy (state->s_r4[1], state->s_l4[1], sizeof(state->s_r4[1])); //copy left to right
+  }
+
+  else if (opts->slot_preference == 0 && state->dmrburstL == 21 && encL == 0) //slot 1 is preferred, and voice in slot 1
+  {
+    memcpy (state->s_r4[0], state->s_l4[0], sizeof(state->s_r4[0])); //copy left to right
+    memcpy (state->s_r4[1], state->s_l4[1], sizeof(state->s_r4[1])); //copy left to right
+  }
+
+  else if (opts->slot_preference == 1 && state->dmrburstR == 21 && encR == 0) //slot 2 is preferred, and voice in slot 2
+  {
+    memcpy (state->s_l4[0], state->s_r4[0], sizeof(state->s_l4[0])); //copy right to left
+    memcpy (state->s_l4[1], state->s_r4[1], sizeof(state->s_l4[1])); //copy right to left
+  }
+
+  else if (state->dmrburstL == 21 && state->dmrburstR != 21 && encL == 0) //voice in left, no voice in right
+  {
+    memcpy (state->s_r4[0], state->s_l4[0], sizeof(state->s_r4[0])); //copy left to right
+    memcpy (state->s_r4[1], state->s_l4[1], sizeof(state->s_r4[1])); //copy left to right
+  }
+
+  else if (state->dmrburstR == 21 && state->dmrburstL != 21 && encR == 0) //voice in right, no voice in left
+  {
+    memcpy (state->s_l4[0], state->s_r4[0], sizeof(state->s_l4[0])); //copy right to left
+    memcpy (state->s_l4[1], state->s_r4[1], sizeof(state->s_l4[1])); //copy right to left
+  }
+
+  //else if voice in both, and both slots on, and no preference on slot, then regular stereo interleave (left and right channels)
+  #endif
+
+  //interleave left and right channels from the short storage area
+  for (i = 0; i < 160; i++)
+  {
+    if (!encL)
+      stereo_samp1[i*2+0] = state->s_l4[0][i];
+    if (!encR)
+      stereo_samp1[i*2+1] = state->s_r4[0][i];
+  }
+
+  for (i = 0; i < 160; i++)
+  {
+    if (!encL)
+      stereo_samp2[i*2+0] = state->s_l4[1][i];
+    if (!encR)
+      stereo_samp2[i*2+1] = state->s_r4[1][i];
+  }
+
+  if (opts->audio_out_type == 0) //Pulse Audio
+  {
+    if (memcmp(empty, stereo_samp1, sizeof(empty)) != 0)
+      pa_simple_write(opts->pulse_digi_dev_out, stereo_samp1, 320*2, NULL);
+    if (memcmp(empty, stereo_samp2, sizeof(empty)) != 0)
+      pa_simple_write(opts->pulse_digi_dev_out, stereo_samp2, 320*2, NULL);
+  }
+
+  if (opts->audio_out_type == 8) //UDP Audio
+  {
+    if (memcmp(empty, stereo_samp1, sizeof(empty)) != 0)
+      udp_socket_blaster (opts, state, 320*2, stereo_samp1);
+    if (memcmp(empty, stereo_samp2, sizeof(empty)) != 0)
+      udp_socket_blaster (opts, state, 320*2, stereo_samp2);
+  }
+
+
+  if (opts->audio_out_type == 1 || opts->audio_out_type == 2) //STDOUT or OSS 8k/2channel
+  {
+    if (memcmp(empty, stereo_samp1, sizeof(empty)) != 0)
+      write (opts->audio_out_fd, stereo_samp1, 320*2);
+    if (memcmp(empty, stereo_samp2, sizeof(empty)) != 0)
+      write (opts->audio_out_fd, stereo_samp2, 320*2);
+  }
+
+  if (opts->wav_out_f != NULL && opts->static_wav_file == 1)
+  {
+    if (memcmp(empty, stereo_samp1, sizeof(empty)) != 0)
+      sf_write_short(opts->wav_out_f, stereo_samp1, 320);
+    if (memcmp(empty, stereo_samp2, sizeof(empty)) != 0)
+      sf_write_short(opts->wav_out_f, stereo_samp2, 320);
+  }
+
+  SS2_END:
+
+  //push 2,3 to 0,1
+  memcpy(state->s_l4[0], state->s_l4[2], sizeof(state->s_l4[0]));
+  memcpy(state->s_l4[1], state->s_l4[3], sizeof(state->s_l4[1]));
+  memcpy(state->s_r4[0], state->s_r4[2], sizeof(state->s_r4[0]));
+  memcpy(state->s_r4[1], state->s_r4[3], sizeof(state->s_r4[1]));
+
+  //clear 2,3
+  memset(state->s_l4[2], 0, sizeof(state->s_l4[2]));
+  memset(state->s_l4[3], 0, sizeof(state->s_l4[3]));
+  memset(state->s_r4[2], 0, sizeof(state->s_r4[2]));
+  memset(state->s_r4[3], 0, sizeof(state->s_r4[3]));
+
+  //run cleanup since we pulled stuff from processAudio
+  state->audio_out_idx = 0;
+  state->audio_out_idxR = 0;
+
+  if (state->audio_out_idx2 >= 800000)
+  {
+    state->audio_out_float_buf_p = state->audio_out_float_buf + 100;
+    state->audio_out_buf_p = state->audio_out_buf + 100;
+    memset (state->audio_out_float_buf, 0, 100 * sizeof (float));
+    memset (state->audio_out_buf, 0, 100 * sizeof (short));
+    state->audio_out_idx2 = 0;
+  }
+
+  if (state->audio_out_idx2R >= 800000)
+  {
+    state->audio_out_float_buf_pR = state->audio_out_float_bufR + 100;
+    state->audio_out_buf_pR = state->audio_out_bufR + 100;
+    memset (state->audio_out_float_bufR, 0, 100 * sizeof (float));
+    memset (state->audio_out_bufR, 0, 100 * sizeof (short));
+    state->audio_out_idx2R = 0;
   }
 
 }
