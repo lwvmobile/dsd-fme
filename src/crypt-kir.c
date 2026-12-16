@@ -879,9 +879,228 @@ void kirisun_strengthened_keystream_creation(dsd_state *state)
   }
 }
 
+//start low cipher
+typedef struct {
+    unsigned short reg_alpha, reg_beta, reg_gamma, reg_delta, reg_sigma;
+    unsigned short word_scratch, feedback_word, mixed_word, round_cursor;
+    unsigned short folded_value, stream_upper, stream_lower, key_cursor;
+    unsigned short schedule_words[16];
+    unsigned char evolving_key[32];
+} transform_context_t;
+
+
+int advance_state(transform_context_t *context) {
+
+    context->reg_delta = (context->feedback_word + context->round_cursor) & 0xFFFF;
+    context->reg_alpha = context->schedule_words[context->round_cursor];
+    context->reg_gamma = 0x015a;
+    context->reg_beta = 0x4e35;
+
+    context->word_scratch = context->reg_alpha;
+    context->reg_alpha = context->reg_sigma;
+    context->reg_sigma = context->word_scratch;
+
+    context->word_scratch = context->reg_alpha;
+    context->reg_alpha = context->reg_delta;
+    context->reg_delta = context->word_scratch;
+
+    if (context->reg_alpha != 0)
+        context->reg_alpha = (context->reg_alpha * context->reg_beta) & 0xFFFF;
+
+    context->word_scratch = context->reg_alpha;
+    context->reg_alpha = context->reg_gamma;
+    context->reg_gamma = context->word_scratch;
+
+    if (context->reg_alpha != 0) {
+        context->reg_alpha = (context->reg_alpha * context->reg_sigma) & 0xFFFF;
+        context->reg_gamma = (context->reg_alpha + context->reg_gamma) & 0xFFFF;
+    }
+
+    context->word_scratch = context->reg_alpha;
+    context->reg_alpha = context->reg_sigma;
+    context->reg_sigma = context->word_scratch;
+
+    context->reg_alpha = (context->reg_alpha * context->reg_beta) & 0xFFFF;
+    context->reg_delta = (context->reg_gamma + context->reg_delta) & 0xFFFF;
+    context->reg_alpha = (context->reg_alpha + 1) & 0xFFFF;
+
+    context->feedback_word = context->reg_delta;
+    context->schedule_words[context->round_cursor] = context->reg_alpha;
+    context->mixed_word = context->reg_alpha ^ context->reg_delta;
+
+    context->round_cursor++;
+
+    return 0;
+}
+
+
+int prepare_context(transform_context_t *context) {
+
+    context->folded_value = 0;
+
+    for (int i = 0; i < 16; i++) {
+
+        unsigned short key_word =
+            (context->evolving_key[2 * i] * 256) +
+            context->evolving_key[2 * i + 1];
+
+        if (i == 0)
+            context->schedule_words[i] = key_word;
+        else
+            context->schedule_words[i] =
+                context->schedule_words[i - 1] ^ key_word;
+
+        advance_state(context);
+
+        context->folded_value ^= context->mixed_word;
+    }
+
+    context->round_cursor = 0;
+
+    return 0;
+}
+
+
+void initialize_context(transform_context_t *context, unsigned char *seed_bytes) {
+
+    memset(context, 0, sizeof(transform_context_t));
+
+    for (int copy_cursor = 0; copy_cursor < 32; copy_cursor++)
+        context->evolving_key[copy_cursor] = seed_bytes[copy_cursor];
+}
+
+
+void encrypt_stream(unsigned char *source_bytes, int source_count,
+                    unsigned char *seed_bytes, unsigned char *destination_bytes) {
+
+    transform_context_t context;
+    initialize_context(&context, seed_bytes);
+
+    for (int position = 0; position < source_count; position++) {
+
+        unsigned char clear_symbol = source_bytes[position];
+
+        prepare_context(&context);
+
+        context.stream_upper = context.folded_value >> 8;
+        context.stream_lower = context.folded_value & 255;
+
+        for (context.key_cursor = 0; context.key_cursor <= 31; context.key_cursor++)
+            context.evolving_key[context.key_cursor] =
+                context.evolving_key[context.key_cursor] ^ clear_symbol;
+
+        destination_bytes[position] =
+            clear_symbol ^ (context.stream_upper ^ context.stream_lower);
+    }
+}
+
+
+void decrypt_stream(unsigned char *source_bytes, int source_count,
+                    unsigned char *seed_bytes, unsigned char *destination_bytes) {
+
+    transform_context_t context;
+    initialize_context(&context, seed_bytes);
+
+    for (int position = 0; position < source_count; position++) {
+
+        unsigned char coded_symbol = source_bytes[position];
+
+        prepare_context(&context);
+
+        context.stream_upper = context.folded_value >> 8;
+        context.stream_lower = context.folded_value & 255;
+
+        unsigned char clear_symbol =
+            coded_symbol ^ (context.stream_upper ^ context.stream_lower);
+
+        for (context.key_cursor = 0; context.key_cursor <= 31; context.key_cursor++)
+            context.evolving_key[context.key_cursor] =
+                context.evolving_key[context.key_cursor] ^ clear_symbol;
+
+        destination_bytes[position] = clear_symbol;
+    }
+}
+
+//end low cipher
+
 void kirisun_low_keystream_creation(dsd_state *state)
 {
-  UNUSED(state);
+  uint8_t slot = 0;
+  if (state->currentslot == 0)
+    slot = 0;
+  else slot = 1;
+
+  uint32_t lfsr = 0;
+  if (state->currentslot == 0)
+    lfsr = (uint32_t)state->payload_mi;
+  else lfsr = (uint32_t)state->payload_miR;
+
+  unsigned char userkeyhexa[32]; memset(userkeyhexa, 0, sizeof(userkeyhexa));
+  unsigned char realkey[32]; memset(realkey, 0, sizeof(realkey));
+  unsigned char lfsrhexa[4]; memset(lfsrhexa, 0, sizeof(lfsrhexa));
+  uint8_t ks_bytes[128]; memset(ks_bytes, 0, sizeof(ks_bytes));
+
+  lfsrhexa[0] = (lfsr >> 24) & 0xFF;
+  lfsrhexa[1] = (lfsr >> 16) & 0xFF;
+  lfsrhexa[2] = (lfsr >> 8)  & 0xFF;
+  lfsrhexa[3] = (lfsr >> 0)  & 0xFF;
+
+  uint64_t K1 = state->A1[slot];
+
+  if (K1 != 0)
+  {
+
+    u64_to_bytes_be(K1, &userkeyhexa[0]);
+
+    for(int i=0;i<8;i++) realkey[i]=userkeyhexa[i];
+
+    // printf("=== userkey input (8 bytes) ===\n");
+    // print_hex(userkeyhexa,8);
+
+    /* --- MD2II first pass --- */
+    n1global=32;
+    unsigned char h4[n1]; memset(h4, 0, sizeof(h4));
+    MD2II_init();
+    MD2II_hashing(realkey,8);
+    MD2II_end(h4);
+    for(int i=0;i<32;i++) realkey[i]=h4[i];
+
+    // printf("=== realkey final (32 bytes) ===\n");
+    // print_hex(realkey,32);
+
+    n1global=24;
+    MD2II_init();
+    MD2II_hashing(lfsrhexa,4);
+    MD2II_hashing(realkey,32);
+    MD2II_end(h4);
+
+    uint8_t inv[126]; memset(inv, 0, sizeof(inv));
+    for (int i = 0; i < 126; i++)
+      inv[i] = h4[i % 24];
+
+    n1global=32;
+    MD2II_init();
+    MD2II_hashing(lfsrhexa,4);
+    MD2II_hashing(realkey,32);
+    MD2II_end(h4);
+
+    encrypt_stream(inv, 126, h4, ks_bytes);
+
+    if (slot == 0)
+      memcpy(state->ks_octetL, ks_bytes, sizeof(ks_bytes));
+    else memcpy(state->ks_octetR, ks_bytes, sizeof(ks_bytes));
+
+    //debug ks_bytes
+    // fprintf (stderr, "KS: ");
+    // for (int i = 0; i < 128; i++)
+    // {
+    //   if ((i != 0) && ((i%16)==0))
+    //     fprintf (stderr, "\n    ");
+    //   fprintf (stderr, "%02X ", ks_bytes[i]);
+    // }
+    // fprintf (stderr, "\n");
+
+  }
 }
 
 //start middle cipher
