@@ -814,6 +814,22 @@ void watchdog_event_current (dsd_opts * opts, dsd_state * state, uint8_t slot)
     strcat (event_string, private);
   }
 
+  //when trunking or scanning, the frequency changes from call to call, so say which one this call is on
+  long int freq = 0;
+  if (opts->p25_trunk == 1 || opts->scanner_mode == 1)
+  {
+    if (opts->audio_in_type == 3) //rtl_dev_tune keeps this at the tuned frequency
+      freq = opts->rtlsdr_center_freq;
+    else if (opts->use_rigctl == 1 && opts->p25_is_tuned == 1)
+      freq = state->p25_vc_freq[0];
+  }
+  if (freq != 0)
+  {
+    char freq_str[40];
+    sprintf (freq_str, "Freq: %.6lf MHz; ", (double)freq/1000000);
+    strcat (event_string, freq_str);
+  }
+
   sprintf (event_struct->Event_History_Items[0].event_string, "%s", event_string);
 
   if (timestr != NULL)
