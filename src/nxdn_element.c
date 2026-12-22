@@ -1678,7 +1678,7 @@ void NXDN_decode_VCALL(dsd_opts * opts, dsd_state * state, uint8_t * Message)
     //run a watchdog here so we can update this with the crypto variables and ENC LO
     if (DestinationID != 0 && lo == 0)
     {
-      sprintf (state->event_history_s[0].Event_History_Items[0].internal_str, "Target: %d; has been locked out; Encryption Lock Out Enabled.", DestinationID);
+      sprintf (state->event_history_s[0].Event_History_Items[0].internal_str, "Target: %d has been locked out; Encryption Lock Out Enabled.", DestinationID);
       watchdog_event_current(opts, state, 0);
     }
 

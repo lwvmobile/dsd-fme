@@ -284,6 +284,10 @@ void process_SACCH_MAC_PDU (dsd_opts * opts, dsd_state * state, int payload[180]
 	//do not permit MAC_PTT_END with CRC errs, help prevent false positives on calls
 	if (opcode == 0x2 && err == 0)
 	{
+
+    uint32_t end_tgt = (SMAC[16] << 8) | SMAC[17];
+    uint32_t end_src = (SMAC[13] << 16) | (SMAC[14] << 8) | SMAC[15];
+
 		fprintf (stderr, " MAC_END_PTT ");
 		fprintf (stderr, "%s", KRED);
 		//remember, slots are inverted here, so set the opposite ones
@@ -297,8 +301,8 @@ void process_SACCH_MAC_PDU (dsd_opts * opts, dsd_state * state, int payload[180]
 			state->payload_keyid = 0;
 
 			fprintf (stderr, "\n VCH 0 - ");
-			fprintf (stderr, "TG %d ", state->lasttg);
-			fprintf (stderr, "SRC %d ", state->lastsrc);
+			fprintf (stderr, "TG %d ", end_tgt);
+			fprintf (stderr, "SRC %d ", end_src);
 
 			//print it and then zero out
 			state->lastsrc = 0;
@@ -340,8 +344,8 @@ void process_SACCH_MAC_PDU (dsd_opts * opts, dsd_state * state, int payload[180]
 			state->payload_keyidR	= 0;
 
 			fprintf (stderr, "\n VCH 1 - ");
-			fprintf (stderr, "TG %d ", state->lasttgR);
-			fprintf (stderr, "SRC %d ", state->lastsrcR);
+			fprintf (stderr, "TG %d ", end_tgt);
+			fprintf (stderr, "SRC %d ", end_src);
 
 			//print it and then zero out
 			state->lastsrcR = 0;
@@ -383,11 +387,11 @@ void process_SACCH_MAC_PDU (dsd_opts * opts, dsd_state * state, int payload[180]
 		correct color code, the SU shall return to the idle state on the control channel.
 		*/
 
-		//NOTE: Disable return later on if not desirable to use
-
 		//end_ptt in this slot, idle in the other slot (Normal Slots)
+    //or TG Hold and TG indicated is the hold group, go back to CC
 		if ( ((state->currentslot == 0) && (state->dmrburstL == 24)) ||
-		     ((state->currentslot == 1) && (state->dmrburstR == 24))   )
+		     ((state->currentslot == 1) && (state->dmrburstR == 24)) ||
+         ((state->tg_hold == end_tgt) && (state->tg_hold != 0 ))   )
 		{
 			if (opts->p25_trunk == 1 && opts->p25_is_tuned == 1)
 			{
@@ -401,6 +405,12 @@ void process_SACCH_MAC_PDU (dsd_opts * opts, dsd_state * state, int payload[180]
 					opts->slot1_on = 1;
 					opts->slot2_on = 1;
 				}
+
+        //zero out the short sample storage buffers
+        memset (state->s_l, 0, sizeof(state->s_l));
+        memset (state->s_r, 0, sizeof(state->s_r));
+        memset (state->s_l4, 0, sizeof(state->s_l4));
+        memset (state->s_r4, 0, sizeof(state->s_r4));
 
 				//rigctl
 				if (opts->use_rigctl == 1)
@@ -758,6 +768,10 @@ void process_FACCH_MAC_PDU (dsd_opts * opts, dsd_state * state, int payload[156]
 	}
 	if (opcode == 0x2 && err == 0)
 	{
+
+    uint32_t end_tgt = (FMAC[16] << 8) | FMAC[17];
+    uint32_t end_src = (FMAC[13] << 16) | (FMAC[14] << 8) | FMAC[15];
+
 		fprintf (stderr, " MAC_END_PTT ");
 		fprintf (stderr, "%s", KRED);
 		if (state->currentslot == 0)
@@ -770,8 +784,8 @@ void process_FACCH_MAC_PDU (dsd_opts * opts, dsd_state * state, int payload[156]
 			state->payload_keyid = 0;
 
 			fprintf (stderr, "\n VCH 0 - ");
-			fprintf (stderr, "TG %d ", state->lasttg);
-			fprintf (stderr, "SRC %d ", state->lastsrc);
+			fprintf (stderr, "TG %d ", end_tgt);
+			fprintf (stderr, "SRC %d ", end_src);
 
 			//print it and then zero out
 			state->lastsrc = 0;
@@ -813,8 +827,8 @@ void process_FACCH_MAC_PDU (dsd_opts * opts, dsd_state * state, int payload[156]
 			state->payload_keyidR = 0;
 
 			fprintf (stderr, "\n VCH 1 - ");
-			fprintf (stderr, "TG %d ", state->lasttgR);
-			fprintf (stderr, "SRC %d ", state->lastsrcR);
+			fprintf (stderr, "TG %d ", end_tgt);
+			fprintf (stderr, "SRC %d ", end_src);
 
 			//print it and then zero out
 			state->lastsrcR = 0;
@@ -848,8 +862,10 @@ void process_FACCH_MAC_PDU (dsd_opts * opts, dsd_state * state, int payload[156]
 		//NOTE: Disable return later on if not desirable to use
 
 		//end_ptt in this slot, idle in the other slot (Normal Slots)
+    //or TG Hold and TG indicated is the hold group, go back to CC
 		if ( ((state->currentslot == 0) && (state->dmrburstR == 24)) ||
-		     ((state->currentslot == 1) && (state->dmrburstL == 24))   )
+		     ((state->currentslot == 1) && (state->dmrburstL == 24)) ||
+         ((state->tg_hold == end_tgt) && (state->tg_hold != 0 ))   )
 		{
 			if (opts->p25_trunk == 1 && opts->p25_is_tuned == 1)
 			{
@@ -863,6 +879,12 @@ void process_FACCH_MAC_PDU (dsd_opts * opts, dsd_state * state, int payload[156]
 					opts->slot1_on = 1;
 					opts->slot2_on = 1;
 				}
+
+        //zero out the short sample storage buffers
+        memset (state->s_l, 0, sizeof(state->s_l));
+        memset (state->s_r, 0, sizeof(state->s_r));
+        memset (state->s_l4, 0, sizeof(state->s_l4));
+        memset (state->s_r4, 0, sizeof(state->s_r4));
 
 				//rigctl
 				if (opts->use_rigctl == 1)

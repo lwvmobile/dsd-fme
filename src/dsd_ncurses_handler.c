@@ -423,7 +423,7 @@ uint8_t ncurses_input_handler(dsd_opts * opts, dsd_state * state, int c)
     sprintf (state->group_array[state->group_tally].groupName, "%s", "LOCKOUT");
     state->group_tally++;
 
-    sprintf (state->event_history_s[0].Event_History_Items[0].internal_str, "Target: %d; has been locked out; User Lock Out.", state->lasttg);
+    sprintf (state->event_history_s[0].Event_History_Items[0].internal_str, "Target: %d has been locked out; User Lock Out.", state->lasttg);
     watchdog_event_current(opts, state, 0);
     sprintf (state->call_string[0], "%s", "                     "); //21 spaces
 
@@ -503,7 +503,7 @@ uint8_t ncurses_input_handler(dsd_opts * opts, dsd_state * state, int c)
     sprintf (state->group_array[state->group_tally].groupName, "%s", "LOCKOUT");
     state->group_tally++;
 
-    sprintf (state->event_history_s[1].Event_History_Items[0].internal_str, "Target: %d; has been locked out; User Lock Out.", state->lasttgR);
+    sprintf (state->event_history_s[1].Event_History_Items[0].internal_str, "Target: %d has been locked out; User Lock Out.", state->lasttgR);
     watchdog_event_current(opts, state, 1);
     sprintf (state->call_string[1], "%s", "                     "); //21 spaces
 

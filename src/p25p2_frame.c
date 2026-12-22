@@ -10,6 +10,8 @@
 
 #include "dsd.h"
 
+static int isch_slots[4];
+
 //DUID Look Up Table from OP25
 static const int16_t duid_lookup[256] = { //128 triggers false 4V on bad signal
 	0,0,0,-1,0,-1,-1,1,0,-1,-1,4,-1,8,2,-1,
@@ -383,6 +385,8 @@ void process_ISCH (dsd_opts * opts, dsd_state * state)
 			UNUSED2(uf_count, free);
 			state->p2_vch_chan_num = chan_num;
 
+      isch_slots[framing_counter] = chan_num;
+
 			//old rules for entire superframe worth
 			//determine where the offset should be by first finding TS 0
 			// if (chan_num == 0 && isch_loc == 0)
@@ -664,7 +668,7 @@ void process_ESS (dsd_opts * opts, dsd_state * state)
 		//If trunking and tuning ENC calls is disabled, lock out and go back to CC
 		int enc_lo = 1;
 		int ttg = 0; //checking to a valid TG will help make sure we have a good MAC_PTT or SACCH Channel Update First
-		int alg = 0; //set alg and key based on current slot values
+		int alg = 0x80; //set alg and key based on current slot values
 		unsigned long long int key = 0;
 
 		if (state->currentslot == 0)
@@ -685,12 +689,13 @@ void process_ESS (dsd_opts * opts, dsd_state * state)
 			// else if (future condition) key = 1;
 		}
 
-		if (alg != 0 && opts->p25_trunk == 1 && opts->p25_is_tuned == 1 && opts->trunk_tune_enc_calls == 0)
+		if (alg != 0x80 && opts->p25_trunk == 1 && opts->p25_is_tuned == 1 && opts->trunk_tune_enc_calls == 0)
 		{
 			//NOTE: This may still cause an issue IF we havent' loaded the key yet from keyloader
 			if (alg == 0xAA && key != 0) enc_lo = 0;
+      // else if (future condition) enc_lo = 0;
 			// else if (future condition) enc_lo = 0;
-			// else if (future condition) enc_lo = 0;
+      else if (alg == 0x00) enc_lo = 0; //if not set for some reason
 
 			//if this is locked out by conditions above, then write it into the TG mode if we have a TG value assigned
 			if (enc_lo == 1 && ttg != 0)
@@ -719,7 +724,7 @@ void process_ESS (dsd_opts * opts, dsd_state * state)
         if (ttg != 0 && enc_wr == 0)
         {
 					uint8_t slot = state->currentslot; //need to make sure we can verify the slot accuracy on SACCH slots (inverted)
-          sprintf (state->event_history_s[slot].Event_History_Items[0].internal_str, "Target: %d; has been locked out; Encryption Lock Out Enabled.", ttg);
+          sprintf (state->event_history_s[slot].Event_History_Items[0].internal_str, "Target: %d has been locked out; Encryption Lock Out Enabled.", ttg);
           watchdog_event_current(opts, state, slot);
         }
 
@@ -1130,6 +1135,8 @@ void processP2 (dsd_opts * opts, dsd_state * state)
 	p2_dibit_buffer (opts, state);
 	voice = 0;
 
+  memset(isch_slots, -1, sizeof(isch_slots));
+
 	//look at our ISCH values and determine location in superframe before running frame scramble
 	for (framing_counter = 0; framing_counter < 4; framing_counter++)
 	{
@@ -1137,12 +1144,32 @@ void processP2 (dsd_opts * opts, dsd_state * state)
 		process_ISCH (opts, state);
 	}
 
-	//set initial current slot depending on offset value
+	//set initial current slot depending on offset value (fallback in case of bad I-ISCH)
 	if (state->p2_scramble_offset % 2)
-	{
 		state->currentslot = 1;
-	}
 	else state->currentslot = 0;
+
+  //debug
+  // fprintf (stderr, " CS: %d; ", state->currentslot);
+
+  //set an initial slot based on any available isch_slot, 
+  //when its value is not -1 (-1 due to error, or S-ISCH in that slot)
+
+  //NOTE: The chan_num values are intentionally flipped 
+  //to opposite value for P25p2 LCCH (TDMA CC) to keep
+  //the single MAC_SIGNAL in the first slot (flicker fix)
+  if (isch_slots[0] == 0 || isch_slots[0] == 1)
+    state->currentslot = isch_slots[0] ^ 1;
+  else if (isch_slots[1] == 0 || isch_slots[1] == 1)
+    state->currentslot = isch_slots[1] ^ 0;
+  else if (isch_slots[2] == 0 || isch_slots[2] == 1)
+    state->currentslot = isch_slots[2] ^ 1;
+  else if (isch_slots[3] == 0 || isch_slots[3] == 1)
+    state->currentslot = isch_slots[3] ^ 0;
+
+  //debug
+  // fprintf (stderr, " CS: %d; ", state->currentslot);
+  // fprintf (stderr, " ISCH Slots: %d %d %d %d; ", isch_slots[0], isch_slots[1], isch_slots[2], isch_slots[3]);
 
 	//frame_scramble runs lfsr and creates an array of unscrambled bits to pull from
   process_Frame_Scramble (opts, state);

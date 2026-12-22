@@ -702,7 +702,7 @@ void dmr_flco (dsd_opts * opts, dsd_state * state, uint8_t lc_bits[], uint32_t C
         //run a watchdog here so we can update this with the crypto variables and ENC LO
         if (target != 0 && lo == 0)
         {
-          sprintf (state->event_history_s[slot].Event_History_Items[0].internal_str, "Target: %d; has been locked out; Encryption Lock Out Enabled.", target);
+          sprintf (state->event_history_s[slot].Event_History_Items[0].internal_str, "Target: %d has been locked out; Encryption Lock Out Enabled.", target);
           watchdog_event_current(opts, state, slot);
         }
 
