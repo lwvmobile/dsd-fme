@@ -727,6 +727,8 @@ int verbose_ppm_set(rtlsdr_dev_t *dev, int ppm_error)
 	// if (ppm_error == 0) {
 	// 	return 0;}
 	r = rtlsdr_or_tcp_set_freq_correction(dev, ppm_error);
+	//librtlsdr returns -2 when the correction is already this value (0 on a freshly opened dongle)
+	if (r == -2) r = 0;
 	if (r < 0) {
 		fprintf (stderr, "WARNING: Failed to set ppm error.\n");
 	} else {
