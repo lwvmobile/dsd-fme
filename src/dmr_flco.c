@@ -14,7 +14,6 @@
 //combined flco handler (vlc, tlc, emb), minus the superfluous structs and strings
 void dmr_flco (dsd_opts * opts, dsd_state * state, uint8_t lc_bits[], uint32_t CRCCorrect, uint32_t * IrrecoverableErrors, uint8_t type)
 {
-  UNUSED(CRCCorrect);
 
   //force slot to 0 if using dmr mono handling
   if (opts->dmr_mono == 1) state->currentslot = 0;
@@ -500,7 +499,9 @@ void dmr_flco (dsd_opts * opts, dsd_state * state, uint8_t lc_bits[], uint32_t C
   }
 
   //will want to continue to observe for different flco and fid combinations to find out their meaning
-  if(*IrrecoverableErrors == 0 && is_alias == 0 && is_gps == 0)
+  //only take target, source, and service options from link control that passed its CRC, weak signal
+  //can get bit errors past the FEC and report a TG or SRC that isn't on the system, or a false Emergency or ENC
+  if(*IrrecoverableErrors == 0 && CRCCorrect == 1 && is_alias == 0 && is_gps == 0)
   {
     //set overarching manufacturer in use when non-standard feature id set is up
     if (fid != 0) state->dmr_mfid = fid;
