@@ -715,6 +715,7 @@ typedef struct
   char slot1light[8];
   char slot2light[8];
   int directmode;
+  int dmr_dm_ts; //direct mode timeslot taken from the DM sync pattern (1 or 2), 0 when not in direct mode
 
   int dmr_stereo_payload[144];    //load up 144 dibit buffer for every single DMR TDMA frame
   int data_header_blocks[2];      //collect number of blocks to follow from data header per slot

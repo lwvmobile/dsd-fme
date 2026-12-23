@@ -1382,6 +1382,7 @@
    #endif
  
    state->dmr_color_code = 16;
+   state->dmr_dm_ts = 0;
    state->dmr_t3_syscode = 0;
  
    //TODO: Test this in different environments before pushing it out

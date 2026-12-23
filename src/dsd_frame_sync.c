@@ -759,6 +759,7 @@ getFrameSync (dsd_opts * opts, dsd_state * state)
               state->max = ((state->max) + lmax) / 2;
               state->min = ((state->min) + lmin) / 2;
               //state->directmode = 0;
+              state->dmr_dm_ts = 0;
               //fprintf (stderr, "DMR MS Data");
               if (opts->inverted_dmr == 0) //opts->inverted_dmr
               {
@@ -790,6 +791,7 @@ getFrameSync (dsd_opts * opts, dsd_state * state)
               state->max = ((state->max) + lmax) / 2;
               state->min = ((state->min) + lmin) / 2;
               //state->directmode = 0;
+              state->dmr_dm_ts = 0;
               //fprintf (stderr, "DMR MS VOICE\n");
               if (opts->inverted_dmr == 0) //opts->inverted_dmr
               {
@@ -823,6 +825,7 @@ getFrameSync (dsd_opts * opts, dsd_state * state)
               state->max = ((state->max) + (lmax)) / 2;
               state->min = ((state->min) + (lmin)) / 2;
               state->directmode = 0;
+              state->dmr_dm_ts = 0;
               if (opts->inverted_dmr == 0)
               {
                 // data frame
@@ -860,6 +863,7 @@ getFrameSync (dsd_opts * opts, dsd_state * state)
               state->min = ((state->min) + (lmin)) / 2;
               //state->currentslot = 0;
               state->directmode = 1;  //Direct mode
+              state->dmr_dm_ts = 1;
               if (opts->inverted_dmr == 0)
               {
                 // data frame
@@ -897,6 +901,7 @@ getFrameSync (dsd_opts * opts, dsd_state * state)
               state->min = ((state->min) + (lmin)) / 2;
               //state->currentslot = 1;
               state->directmode = 1;  //Direct mode
+              state->dmr_dm_ts = 2;
               if (opts->inverted_dmr == 0)
               {
                 // data frame
@@ -934,6 +939,7 @@ getFrameSync (dsd_opts * opts, dsd_state * state)
               state->max = ((state->max) + lmax) / 2;
               state->min = ((state->min) + lmin) / 2;
               state->directmode = 0;
+              state->dmr_dm_ts = 0;
               if (opts->inverted_dmr == 0)
               {
                 // voice frame
@@ -972,6 +978,7 @@ getFrameSync (dsd_opts * opts, dsd_state * state)
               state->min = ((state->min) + lmin) / 2;
               //state->currentslot = 0;
               state->directmode = 1;  //Direct mode
+              state->dmr_dm_ts = 1;
               if (opts->inverted_dmr == 0) //&& opts->dmr_stereo == 1
               {
                 // voice frame
@@ -1008,6 +1015,7 @@ getFrameSync (dsd_opts * opts, dsd_state * state)
               state->min = ((state->min) + lmin) / 2;
               // state->currentslot = 1;
               state->directmode = 1;  //Direct mode
+              state->dmr_dm_ts = 2;
               if (opts->inverted_dmr == 0) //&& opts->dmr_stereo == 1
               {
                 // voice frame
