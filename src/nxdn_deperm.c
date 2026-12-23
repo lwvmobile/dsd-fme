@@ -450,6 +450,9 @@ void nxdn_sacch(dsd_opts * opts, dsd_state * state, uint8_t * bits)
 		check = check | viterbi_bits[i+26];
 	}
 
+#ifdef NXDN96_EFR
+	nxdn_efr_sacch(state, viterbi_bits, crc == check);
+#endif
 	//if the crc is bad, its possible the SR value for part of frame is bad, so
 	//its better to invalidate all SACCH frames in storage to prevent
 	//random data splicing passing to the sacch assembly for decode
@@ -699,6 +702,10 @@ void nxdn_facch1(dsd_opts * opts, dsd_state * state, uint8_t * bits, uint8_t fra
 
 	state->data_header_format[0] = 3;
 
+#ifdef NXDN96_EFR
+	if (!duplicate || crc != check)
+		nxdn_efr_control(state, viterbi_bits, 80, crc == check);
+#endif
 	if (crc == check && duplicate == 0) NXDN_Elements_Content_decode(opts, state, 1, viterbi_bits);
 	// else if (opts->aggressive_framesync == 0) NXDN_Elements_Content_decode(opts, state, 0, viterbi_bits);
 

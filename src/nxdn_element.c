@@ -43,6 +43,10 @@ void NXDN_SACCH_Full_decode(dsd_opts * opts, dsd_state * state)
     if (state->nxdn_sacch_frame_segcrc[i] != 0) CrcCorrect = 0;
   }
 
+#ifdef NXDN96_EFR
+  if (state->efr_rx.parts == 4)
+    nxdn_efr_control(state, SACCH, 72, CrcCorrect);
+#endif
   /* Decodes the element content */
   // currently only going to run this if all four CRCs are good
   if (CrcCorrect == 1) NXDN_Elements_Content_decode(opts, state, CrcCorrect, SACCH);

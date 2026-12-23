@@ -132,6 +132,14 @@ endif(CODEC2_FOUND)
 FILE(GLOB SRCS src/*.c src/*.cpp)
 FILE(GLOB HEADERS include/*.h include/*.hpp)
 
+# Experimental clear NXDN96 EFR. Requires a confirmed voice call.
+option(NXDN96_EFR "Decode clear NXDN96 Full Rate voice with mbelib" OFF)
+if(NXDN96_EFR)
+    add_definitions(-DNXDN96_EFR)
+else()
+    list(REMOVE_ITEM SRCS "${CMAKE_CURRENT_SOURCE_DIR}/src/nxdn_efr.c")
+endif()
+
 if(NOT RTLSDR_FOUND)
     list(REMOVE_ITEM SRCS ${CMAKE_CURRENT_SOURCE_DIR}/src/rtl_sdr_fm.cpp)
     list(REMOVE_ITEM SRCS ${CMAKE_CURRENT_SOURCE_DIR}/src/rtl_sdr_tcp.c)

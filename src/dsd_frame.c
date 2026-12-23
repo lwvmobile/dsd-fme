@@ -79,6 +79,10 @@ processFrame (dsd_opts * opts, dsd_state * state)
     }
 
   //NXDN FSW
+#ifdef NXDN96_EFR
+  if (state->efr_rx.eligible && state->synctype != 28 && state->synctype != 29)
+    nxdn_efr_reset(state);
+#endif
   if ((state->synctype == 28) || (state->synctype == 29))
   {
     //MBEout restored, is not handled internally by nxdn_frame.c
