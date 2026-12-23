@@ -54,6 +54,13 @@
 
 #include <math.h>
 #include <mbelib.h>
+#ifdef NXDN96_EFR
+typedef struct {
+  mbe_parms current, previous, enhanced;
+  unsigned eligible, blocked, seen, route, option, src, dst, profile;
+  unsigned ran, ran_valid, parts, age;
+} nxdn_efr_state;
+#endif
 #include <sndfile.h>
 
 #include "p25p1_heuristics.h"
@@ -904,6 +911,9 @@ typedef struct
   uint8_t nxdn_sacch_frame_segcrc[4];
   uint8_t nxdn_alias_block_number;
   char nxdn_alias_block_segment[4][4][8];
+#ifdef NXDN96_EFR
+  nxdn_efr_state efr_rx;
+#endif
   uint16_t nxdn_pn95_seed;
 
   //site/srv/cch info
@@ -1297,6 +1307,13 @@ uint8_t ncurses_input_handler(dsd_opts * opts, dsd_state * state, int c);
 void ncursesClose ();
 
 //NXDN Functions Start Here
+#ifdef NXDN96_EFR
+void nxdn_efr_reset(dsd_state *);
+void nxdn_efr_enter(dsd_opts *, dsd_state *, unsigned, int);
+void nxdn_efr_sacch(dsd_state *, uint8_t *, int);
+void nxdn_efr_control(dsd_state *, uint8_t *, unsigned, int);
+int nxdn_efr_handle(dsd_opts *, dsd_state *, unsigned, const uint8_t *);
+#endif
 void nxdn_frame (dsd_opts * opts, dsd_state * state);
 void nxdn_pn95_dibit_scrambler(dsd_state * state, uint8_t * dibits, int len);
 void nxdn_message_type (dsd_opts * opts, dsd_state * state, uint8_t MessageType);

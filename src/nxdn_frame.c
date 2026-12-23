@@ -571,6 +571,9 @@ void nxdn_frame (dsd_opts * opts, dsd_state * state)
 
 	//TODO Later: Add Direction and/or LICH to all decoding functions
 
+#ifdef NXDN96_EFR
+	nxdn_efr_enter(opts, state, lich, sacch);
+#endif
 	//Type-D "IDAS"
 	if (scch) 	idas_scch(opts, state, sacch_bits, direction);
 	if (udch2)  idas_facch3_udch2(opts, state, facch3_bits, 0);
@@ -601,8 +604,12 @@ void nxdn_frame (dsd_opts * opts, dsd_state * state)
 	if (pich_tch & 1) dcr_pich_tch(opts, state, facch_bits_a, lich);
 	if (pich_tch & 2) dcr_pich_tch(opts, state, facch_bits_b, lich);
 
-	//EHR only (TODO: Make an EFR mode? never observed)
+	// dbuf already contains the descrambled dibits. Dispatch voice once.
+#ifdef NXDN96_EFR
+	if (voice && !nxdn_efr_handle(opts, state, voice, dbuf))
+#else
 	if (voice)
+#endif
 	{
 		//restore MBE file open here
 		if ((opts->mbe_out_dir[0] != 0) && (opts->mbe_out_f == NULL)) openMbeOutFile (opts, state);
@@ -657,6 +664,9 @@ void nxdn_frame (dsd_opts * opts, dsd_state * state)
 	//if rejected sync, reset carrier and synctype as well
 	if (state->lastsynctype == -1)
 	{
+#ifdef NXDN96_EFR
+		nxdn_efr_reset(state);
+#endif
 		state->carrier = 0; //this is why the "Sync: no sync" doesn't show in terminal if we have a bad sync (not an issue, just not consistent)
 		state->synctype = -1;
 	}
