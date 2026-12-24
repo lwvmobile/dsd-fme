@@ -7,6 +7,7 @@
 #include "p25p1_const.h"
 
 enum { EFR_WAIT, EFR_HALF, EFR_FULL };
+enum { EFR_DENIED = 1, EFR_BAD_FACCH };
 
 /* Local safety interval in received frames, not a protocol timing constant. */
 #define MAX_HEADER_AGE 12u
@@ -19,7 +20,7 @@ void nxdn_efr_reset(dsd_state *s)
 static void deny(nxdn_efr_state *r)
 {
     r->route = EFR_WAIT;
-    r->blocked = 1; /* A later header in this same frame cannot override a denial. */
+    r->blocked = EFR_DENIED; /* A later header in this same frame cannot override a denial. */
     r->parts = 0;
 }
 
@@ -72,14 +73,20 @@ void nxdn_efr_sacch(dsd_state *s, uint8_t *bits, int good)
 void nxdn_efr_control(dsd_state *s, uint8_t *bits, unsigned n, int good)
 {
     nxdn_efr_state *r = &s->efr_rx;
-    if (!r->eligible || r->blocked) return;
+    if (!r->eligible || r->blocked == EFR_DENIED) return;
     if (!r->ran_valid || good != 1 || !bits || (n != 72 && n != 80)) {
         deny(r);
+        if (n == 80 && good == 0 && !r->seen && r->ran_valid)
+            r->blocked = EFR_BAD_FACCH;
         return;
     }
     for (unsigned i = 0; i < n; ++i)
         if (bits[i] > 1) { deny(r); return; }
     unsigned type = (unsigned)ConvertBitIntoBytes(bits, 8);
+    /* VCALL_IV updates an established DES/AES call without changing its vocoder. */
+    if (type == 3 && r->route == EFR_HALF &&
+        (s->nxdn_cipher_type == 2 || s->nxdn_cipher_type == 3))
+        return;
     if (type != 1) {
         switch (type & 63u) {
         case 1: case 3: case 4: case 5: case 7: case 8: case 9:
@@ -92,6 +99,12 @@ void nxdn_efr_control(dsd_state *s, uint8_t *bits, unsigned n, int good)
     unsigned src = (unsigned)ConvertBitIntoBytes(bits + 24, 16);
     unsigned dst = (unsigned)ConvertBitIntoBytes(bits + 40, 16);
     unsigned cipher = (unsigned)ConvertBitIntoBytes(bits + 56, 2);
+    /* A second, independently CRC-checked FACCH1 can still confirm
+     * legacy encrypted EHR. Keep clear EFR blocked for this frame. */
+    if (r->blocked == EFR_BAD_FACCH) {
+        if (n != 80 || cipher < 2 || (vco & 15u) != 2) return;
+        r->blocked = 0;
+    }
     int same = r->option == vco && r->src == src && r->dst == dst;
     if (r->seen && !same) { deny(r); return; }
     if (!same && n == 80) r->parts = 0;
