@@ -1495,7 +1495,9 @@ void process_MAC_VPDU(dsd_opts * opts, dsd_state * state, int type, unsigned lon
         fprintf (stderr, " Packet;");
       else fprintf (stderr, " Circuit;");
       fprintf (stderr, " NSAPI: %X;", dso & 0xF);
-      fprintf (stderr, " Data Call;");
+      if (dso & 0xF)
+        fprintf (stderr, " User Data Call;");
+      else fprintf (stderr, " Packet Control Data Call;");
 
 			fprintf (stderr, "\n DSO: %02X; CHAN-T: %04X; CHAN-R: %04X; Target: %d;", dso, channelt, channelr, target);
 

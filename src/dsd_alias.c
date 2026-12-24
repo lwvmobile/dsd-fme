@@ -509,9 +509,8 @@ void l3h_embedded_alias_decode (dsd_opts * opts, dsd_state * state, uint8_t slot
   if (slot == 1 && state->lasttgR != 0) ttg = state->lasttgR;
 
   int8_t ptr = 0;
-  if (tsrc != 0)
-    fprintf (stderr, " TG: %d; SRC: %d; Talker Alias: ", ttg, tsrc);
-  else fprintf (stderr, " TG: UNK; SRC: UNK; Talker Alias: ");
+
+  fprintf (stderr, " Talker Alias: ");
   for (int8_t i = 4; i <= len; i++)
   {
     if ( (input[i] > 0x19) && (input[i] < 0x7F) )
@@ -530,6 +529,23 @@ void l3h_embedded_alias_decode (dsd_opts * opts, dsd_state * state, uint8_t slot
 
   //assign completed talker to a more useful string instead
   snprintf (str, ptr+1, "%s", ttemp);
+
+  //Check alias to stale radio id assignments
+  //typically, on harris, the alias seems to come before the channel user update message
+  if (strncmp(state->event_history_s[slot].Event_History_Items[0].alias, "BUMBLEBEETUNA", 13) != 0)
+  {
+    if (strncmp(state->event_history_s[slot].Event_History_Items[0].alias, str, 14) != 0) //14, or len? or ptr?
+    {
+      if (state->event_history_s[slot].Event_History_Items[0].source_id == tsrc && tsrc != 0)
+      {
+        //debug
+        // fprintf (stderr, "\n Stale Radio / Alias Combo Detected;");
+        // fprintf (stderr, "\n  Current: %s - Stale: %s ", str, state->event_history_s[slot].Event_History_Items[0].alias);
+        // beeper (opts, state, slot, 80, 20, 3); //debug audio cue
+        tsrc = 0; //forego event history assignment for now
+      }
+    }
+  }
 
   if (state->event_history_s[slot].Event_History_Items[0].source_id == tsrc && tsrc != 0)
     sprintf (state->event_history_s[slot].Event_History_Items[0].alias, "%s", str);

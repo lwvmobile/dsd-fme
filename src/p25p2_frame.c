@@ -903,6 +903,7 @@ void process_P2_DUID (dsd_opts * opts, dsd_state * state)
 
   for (ts_counter = 0; ts_counter < 4; ts_counter++) //12
   {
+
 		duid_decoded = -2;
 		int sacch = 0; UNUSED(sacch);
 		p2_duid[0] = p2bit[0+(ts_counter*360)];
@@ -935,6 +936,13 @@ void process_P2_DUID (dsd_opts * opts, dsd_state * state)
 			timestr = NULL;
 		}
 
+    //Do not decode remaining slots if we are returning to an FDMA CC at this point
+    //NOTE: state->p25_cc_is_tdma is init on 2, so if this is 0, it is FDMA, 1 is TDMA
+    if (opts->p25_trunk == 1 && opts->p25_is_tuned == 0 && state->p25_cc_is_tdma == 0)
+    {
+      fprintf (stderr, "FDMA CC Return; Skip Decode on Remaining %d Slot(s) in Buffer; ", 4-ts_counter);
+      return;
+    }
 
 		if (state->currentslot == 0 && duid_decoded != 3 && duid_decoded != 12 && duid_decoded != 13 && duid_decoded != 4)
 		{
