@@ -1191,11 +1191,27 @@ void dmr_cspdu (dsd_opts * opts, dsd_state * state, uint8_t cs_pdu_bits[], uint8
       if (csbk_o == 38)
       {
         fprintf (stderr, "\n");
-        fprintf (stderr, " Negative Acknowledgement Response (NACK_Rsp) - ");
+        fprintf (stderr, " Negative Acknowledgement Response (NACK_Rsp) ");
 
-        uint32_t target = (uint32_t)ConvertBitIntoBytes(&cs_pdu_bits[32], 24);
-        uint32_t source = (uint32_t)ConvertBitIntoBytes(&cs_pdu_bits[56], 24);
-        fprintf (stderr, "Target [%d] - Source [%d] ", target, source);
+        uint8_t  a_info = cs_pdu_bits[16]; //this bit shall be set to 1
+        uint8_t  s_type = cs_pdu_bits[17]; //source type
+
+        //The Service Type information element has a length of 6 bits and indicates the service which is being identified. This is
+        //set equal to the appropriate CSBK Opcode value for the identified service.
+        uint8_t  service = (uint8_t)ConvertBitIntoBytes(&cs_pdu_bits[18], 6);
+        uint8_t  reason  = (uint8_t)ConvertBitIntoBytes(&cs_pdu_bits[24], 8);
+        uint32_t source  = (uint32_t)ConvertBitIntoBytes(&cs_pdu_bits[32], 24);
+        uint32_t target  = (uint32_t)ConvertBitIntoBytes(&cs_pdu_bits[56], 24);
+        
+        if (s_type == 1)
+          fprintf (stderr, "MS ");
+        else fprintf (stderr, "BS ");
+        fprintf (stderr, "Source: %d; Target: %d; Service: %02X; Reason: %02X; ", source, target, service, reason);
+        if (reason == 0x21)
+          fprintf (stderr, "MS does not support this service or feature; ");
+        else fprintf (stderr, "See: ETSI TS 102 361-4 Table 7.43; "); //ETSI TS 102 361-4 Table 7.43: Answer Response C_NACK page 252
+
+        UNUSED(a_info);
 
       }
 
