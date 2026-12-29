@@ -204,6 +204,38 @@ void processTSBK(dsd_opts * opts, dsd_state * state)
         fprintf (stderr, " SSN: %02d", ssn);
         fprintf (stderr, " %s",KNRM);
       }
+      else if ( (tsbk_byte[0] & 0x3F) == 0x01)
+      {
+
+        fprintf (stderr, "%s",KYEL);
+        fprintf (stderr, "\n MFID A4 (Harris) HV Data Channel Announcement - ");
+
+        uint16_t unk_val = (tsbk_byte[2] << 8) | (tsbk_byte[3] << 0); //110D
+        uint16_t range_1 = (tsbk_byte[4] << 8) | (tsbk_byte[5] << 0);
+        uint16_t range_2 = (tsbk_byte[6] << 8) | (tsbk_byte[7] << 0);
+        uint16_t range_3 = (tsbk_byte[8] << 8) | (tsbk_byte[9] << 0);
+
+        UNUSED(unk_val);
+
+        if (range_1 != 0xFFFF || range_2 != 0xFFFF || range_3 != 0xFFFF)
+        {
+          //debug
+          // beeper (opts, state, 0, 80, 20, 3); //debug audio cue
+          fprintf (stderr, "CH1: %04X; CH2: %04X; CH3: %04X; ", range_1, range_2, range_3);
+        }
+        else fprintf (stderr, "None Available; ");
+
+        if (range_1 != 0xFFFF)
+          process_channel_to_freq(opts, state, range_1);
+
+        if (range_2 != 0xFFFF)
+          process_channel_to_freq(opts, state, range_2);
+
+        if (range_3 != 0xFFFF)
+          process_channel_to_freq(opts, state, range_3);
+
+        fprintf (stderr, " %s",KNRM);
+      }
       else
       {
         fprintf (stderr, "%s",KCYN);

@@ -1566,6 +1566,8 @@ void read_sdrtrunk_json_format (dsd_opts * opts, dsd_state * state)
 
         state->synctype = 14;
         state->lastsynctype = 14;
+
+        state->edacs_vc_call_type = 0x02; //digital call
       }
 
       //open .imb or .amb file, if desired, but only after setting a synctype
@@ -1655,6 +1657,13 @@ void read_sdrtrunk_json_format (dsd_opts * opts, dsd_state * state)
       else if (strncmp ("GROUP", str_buffer, 5) == 0)
         gi = 0;
       else gi = 1;
+
+      if (protocol == 4)
+      {
+        if (gi == 0)
+          state->edacs_vc_call_type |= 0x08;
+        else state->edacs_vc_call_type |= 0x10;
+      }
 
       state->gi[0] = gi;
 
@@ -2194,6 +2203,14 @@ void read_sdrtrunk_json_format (dsd_opts * opts, dsd_state * state)
 
       //set just in case needed
       is_enc = 1;
+
+      //quick fix for SDRTrunk if parsing EDACS standard ProVoice and IV is offset into wrong position
+      //would be better to do a partial bit diff for 0x69 pattern in case of bit errors on superframe
+      if (protocol == 4 && ((iv_hex >> 32) == 0x69696969))
+      {
+        iv_hex = 0;
+        is_enc = 0;
+      }
 
     }
 

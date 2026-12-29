@@ -200,6 +200,8 @@ void watchdog_event_history (dsd_opts * opts, dsd_state * state, uint8_t slot)
       source_id = 0;
       if (opts->p25_is_tuned == 1)
         source_id = state->lastsrc;
+      else if (opts->playfiles == 1)
+        source_id = state->lastsrc;
     }
 
   }
@@ -511,6 +513,11 @@ void watchdog_event_current (dsd_opts * opts, dsd_state * state, uint8_t slot)
       {
         source_id = state->lastsrc;
         channel = state->edacs_tuned_lcn;
+      }
+      else if (opts->playfiles == 1)
+      {
+        source_id = state->lastsrc;
+        channel = 0; //unknown channel
       }
 
       sys_id1 = state->edacs_site_id;

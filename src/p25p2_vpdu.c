@@ -1860,11 +1860,63 @@ void process_MAC_VPDU(dsd_opts * opts, dsd_state * state, int type, unsigned lon
 				l3h_embedded_alias_decode(opts, state, slot, len, bytes);
 			}
 
-			else if (MAC[1+len_a] == 0x81) //speculative based on the EDACS message that is also flushed with all F hex values
+      else if (MAC[1+len_a] == 0x81)
 			{
-				fprintf (stderr, "\n MFID A4 (Harris) Group Regroup Bitmap: ");
-				for (i = 4; i <= len; i++)
-					fprintf (stderr, "%02llX", MAC[i+len_a]);
+        //This is what I originally thought this would be based on
+        //EDACS, which has a bitmap similar, but now I wonder, since
+        //both are HARRIS, if EDACS may have an HVD channel possibility
+
+        //Another possible theory is that this message is a multi purpose
+        //message, and the content depends on the data_len or unk_val
+
+        //or its just coincidence both have lots of FFFF... fill
+				// fprintf (stderr, "\n MFID A4 (Harris) Group Regroup Bitmap: ");
+				// for (i = 4; i <= len; i++)
+				// 	fprintf (stderr, "%02llX", MAC[i+len_a]);
+
+        fprintf (stderr, "\n MFID A4 (Harris) HV Data Channel Announcement - ");
+
+        //NOTE: Data Len only seems available on the VPDU, not the TSBK, and its relevant data len value includes
+        //its own octet, as well as the two unknown value octets
+
+        uint8_t  data_len = MAC[4+len_a]; //another len value? seems to include itself, and ends with the end relevant data or FFFF fill
+        uint16_t unk_val  = (MAC[5+len_a] << 8) | (MAC[6+len_a] << 0); //110D
+        UNUSED(unk_val);
+        
+        // fprintf (stderr, "PDU Len: %d (%02X); Data Len: %d (%02X); ", len, len, data_len, data_len);
+
+        data_len -= 3; //subtract 3 for self included len octet and the unk value following it
+        int start = 7;
+        int end = data_len + 7;
+        int ch = 0;
+
+        //debug
+        // fprintf (stderr, "Start: %02d; End: %02d; ", start, end);
+
+        //sanity check (observed values are 13, 15, and 19 on all FFFF fill)
+        if (end > 23)
+          end = 23;
+
+        for (i = start; i < end; i+=2)
+        {
+          uint16_t channel = (MAC[i+0] << 8) | (MAC[i+1] << 0); //+len_a removed, this should only ever be message 1
+          if (channel != 0xFFFF)
+          {
+            //debug audio cue
+            // if (ch == 0)
+            //   beeper (opts, state, 0, 80, 20, 3);
+
+            fprintf (stderr, "\n CH%d: %04X; ", ch+1, channel);
+            process_channel_to_freq(opts, state, channel);
+            ch++;
+          }
+          else
+          {
+            fprintf (stderr, "None Available; ");
+            break;
+          }
+        }
+
 			}
 
 			else
