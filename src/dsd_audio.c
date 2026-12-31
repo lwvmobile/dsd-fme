@@ -16,6 +16,7 @@
  */
 
 #include "dsd.h"
+#include <strings.h>
 
 pa_sample_spec ss;
 pa_sample_spec tt;
@@ -1027,41 +1028,54 @@ openAudioInDevice (dsd_opts * opts)
       opts->audio_in_type = 0;
     }
   }
-  //open as wav file as last resort, wav files subseptible to sample rate issues if not 48000
-	else
-	{
+  // Autodetect the container only for regular .wav files. Pipes carry raw PCM.
+  else
+  {
     struct stat stat_buf;
-    if (stat(opts->audio_in_dev, &stat_buf) != 0)
+    if (stat(opts->audio_in_dev, &stat_buf) != 0 ||
+        !(S_ISREG(stat_buf.st_mode) || S_ISFIFO(stat_buf.st_mode)))
     {
-      fprintf (stderr,"Error, couldn't open wav file %s\n", opts->audio_in_dev);
+      fprintf(stderr, "Cannot open input file or pipe %s\n", opts->audio_in_dev);
       exit(1);
     }
-    if (S_ISREG(stat_buf.st_mode))
-    {
-      opts->audio_in_type = 2; //two now, seperating STDIN and wav files
-      opts->audio_in_file_info = calloc(1, sizeof(SF_INFO));
-      opts->audio_in_file_info->samplerate=opts->wav_sample_rate;
-      opts->audio_in_file_info->channels=1;
-      opts->audio_in_file_info->channels = 1;
-      opts->audio_in_file_info->seekable=0;
-      opts->audio_in_file_info->format=SF_FORMAT_RAW|SF_FORMAT_PCM_16|SF_ENDIAN_LITTLE;
-      //
-      opts->audio_in_file = sf_open(opts->audio_in_dev, SFM_READ, opts->audio_in_file_info);
 
-      if(opts->audio_in_file == NULL)
-      {
-        fprintf(stderr, "Error, couldn't open wav file %s\n", opts->audio_in_dev);
-        exit(1);
-      }
-
-    }
-    //open pulse audio if no bin or wav
-    else //seems this condition is never met
+    const int is_wav = S_ISREG(stat_buf.st_mode) && strcasecmp(extension, ".wav") == 0;
+    SF_INFO *info = calloc(1, sizeof(*info));
+    if (info == NULL)
     {
-      //opts->audio_in_type = 5; //not sure if this works or needs to openPulse here
-      fprintf(stderr, "Error, couldn't open input file.\n");
+      perror("SF_INFO");
       exit(1);
     }
+
+    // libsndfile needs a zero format to parse the WAV header and data boundaries.
+    if (!is_wav)
+    {
+      info->samplerate = opts->wav_sample_rate;
+      info->channels = 1;
+      info->format = SF_FORMAT_RAW | SF_FORMAT_PCM_16 | SF_ENDIAN_LITTLE;
+    }
+
+    opts->audio_in_file = sf_open(opts->audio_in_dev, SFM_READ, info);
+    if (opts->audio_in_file == NULL)
+    {
+      fprintf(stderr, "Cannot open %s: %s\n", opts->audio_in_dev, sf_strerror(NULL));
+      if (is_wav)
+        fprintf(stderr, "For headerless PCM16 input, use a .pcm filename.\n");
+      free(info);
+      exit(1);
+    }
+    if (is_wav && (info->channels != 1 || info->samplerate != opts->wav_sample_rate))
+    {
+      fprintf(stderr, "Expected mono at %d Hz, got %d channel(s) at %d Hz.\n",
+              opts->wav_sample_rate, info->channels, info->samplerate);
+      if (info->channels == 1 && info->samplerate == 96000 && opts->wav_sample_rate == 48000)
+        fprintf(stderr, "Use -s 96000 for this input.\n");
+      sf_close(opts->audio_in_file);
+      free(info);
+      exit(1);
+    }
+    opts->audio_in_type = 2;
+    opts->audio_in_file_info = info;
   }
   if (opts->split == 1)
     {
